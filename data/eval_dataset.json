@@ -1,0 +1,162 @@
+[
+  {
+    "id": "Q01",
+    "category": "NIB_OSS",
+    "question": "Apa saja syarat utama untuk membuat NIB bagi pelaku usaha mikro perorangan?",
+    "expected_source": "01_panduan_nib_oss.md",
+    "required_keywords": ["NIK", "KTP", "email", "KBLI", "modal"],
+    "reference_answer": "Syarat utama NIB perorangan adalah NIK e-KTP, email aktif, nomor telepon/WhatsApp, rincian data usaha dan modal, serta kode KBLI 5 digit yang sesuai."
+  },
+  {
+    "id": "Q02",
+    "category": "NIB_OSS",
+    "question": "Berapa batas maksimal modal usaha untuk kategori usaha mikro menurut PP Nomor 7 Tahun 2021?",
+    "expected_source": "01_panduan_nib_oss.md",
+    "required_keywords": ["1 miliar", "modal", "tanah dan bangunan"],
+    "reference_answer": "Batas maksimal modal usaha mikro adalah Rp1.000.000.000 (satu miliar rupiah) di luar tanah dan bangunan tempat usaha."
+  },
+  {
+    "id": "Q03",
+    "category": "NIB_OSS",
+    "question": "Apakah pendaftaran NIB melalui OSS RBA untuk usaha risiko rendah dipungut biaya retribusi?",
+    "expected_source": "01_panduan_nib_oss.md",
+    "required_keywords": ["gratis", "tanpa biaya", "risiko rendah"],
+    "reference_answer": "Pendaftaran NIB untuk usaha risiko rendah melalui portal OSS RBA adalah gratis tanpa biaya retribusi."
+  },
+  {
+    "id": "Q04",
+    "category": "NIB_OSS",
+    "question": "Selain sebagai identitas usaha, apa fungsi lain dari NIB bagi pelaku UMKM?",
+    "expected_source": "01_panduan_nib_oss.md",
+    "required_keywords": ["TDP", "Angka Pengenal Impor", "KUR", "legalitas"],
+    "reference_answer": "NIB berfungsi menggantikan TDP, Angka Pengenal Impor (API), hak akses kepabeanan, serta syarat wajib pengajuan KUR dan sertifikasi halal."
+  },
+  {
+    "id": "Q05",
+    "category": "SERTIFIKASI_HALAL",
+    "question": "Apa nama program pemerintah untuk sertifikasi halal gratis jalur pernyataan mandiri UMK?",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["SEHATI", "Self-Declare", "BPJPH"],
+    "reference_answer": "Program sertifikasi halal gratis dari BPJPH untuk usaha mikro dan kecil adalah program SEHATI (Sertifikasi Halal Gratis) melalui mekanisme Self-Declare."
+  },
+  {
+    "id": "Q06",
+    "category": "SERTIFIKASI_HALAL",
+    "question": "Sebutkan syarat produk makanan yang diperbolehkan mengajukan sertifikasi halal jalur Self-Declare!",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["tidak berisiko", "bersertifikat halal", "sederhana", "NIB"],
+    "reference_answer": "Produk makanan tidak berisiko, menggunakan bahan yang sudah bersertifikat halal atau positive list, proses sederhana dan higienis, serta pemilik memiliki NIB."
+  },
+  {
+    "id": "Q07",
+    "category": "SERTIFIKASI_HALAL",
+    "question": "Siapa yang bertugas melakukan verifikasi dan validasi lapangan dalam proses halal Self-Declare?",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["Pendamping", "P3H", "LP3H"],
+    "reference_answer": "Verifikasi dan validasi lapangan dilakukan oleh Pendamping Proses Produk Halal (P3H) di bawah Lembaga Pendamping PPH (LP3H)."
+  },
+  {
+    "id": "Q08",
+    "category": "SERTIFIKASI_HALAL",
+    "question": "Berapa lama masa berlaku sertifikat halal BPJPH yang diterbitkan saat ini?",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["selamanya", "berlaku", "perubahan komposisi"],
+    "reference_answer": "Sertifikat halal BPJPH berlaku selamanya sepanjang tidak terdapat perubahan komposisi bahan baku dan alur proses produksi."
+  },
+  {
+    "id": "Q09",
+    "category": "SPP_IRT",
+    "question": "Berapa digit nomor P-IRT dan kriteria daya tahan pangan yang boleh menggunakan izin ini?",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["15 digit", "7 hari", "suhu ruang"],
+    "reference_answer": "Nomor P-IRT terdiri dari 15 digit angka, dan diperuntukkan bagi pangan dengan masa simpan lebih dari 7 hari pada suhu ruang normal."
+  },
+  {
+    "id": "Q10",
+    "category": "SPP_IRT",
+    "question": "Apakah produk frozen food seperti nugget atau sosis beku diperbolehkan menggunakan izin SPP-IRT?",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["tidak", "BPOM", "frozen food", "beku"],
+    "reference_answer": "Tidak boleh. Produk pangan beku (frozen food) yang memerlukan penyimpanan dingin bersuhu minus wajib mengurus izin edar BPOM MD."
+  },
+  {
+    "id": "Q11",
+    "category": "SPP_IRT",
+    "question": "Sebutkan dokumen bukti pelatihan yang wajib dimiliki untuk memenuhi komitmen SPP-IRT!",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["PKP", "Penyuluhan Keamanan Pangan", "Dinas Kesehatan"],
+    "reference_answer": "Sertifikat Penyuluhan Keamanan Pangan (PKP) yang diterbitkan oleh Dinas Kesehatan setempat."
+  },
+  {
+    "id": "Q12",
+    "category": "SPP_IRT",
+    "question": "Berapa tahun masa berlaku izin edar SPP-IRT sebelum harus diperpanjang?",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["5 tahun", "perpanjang"],
+    "reference_answer": "Masa berlaku izin edar SPP-IRT adalah 5 (lima) tahun dan dapat diperpanjang kembali."
+  },
+  {
+    "id": "Q13",
+    "category": "PAJAK_UMKM",
+    "question": "Berapa tarif PPh Final UMKM dan peraturan pemerintah mana yang mengatur skema tersebut saat ini?",
+    "expected_source": "04_pajak_dan_keuangan_umkm.md",
+    "required_keywords": ["0,5%", "PP 55", "2022", "omzet"],
+    "reference_answer": "Tarif PPh Final UMKM adalah 0,5% dari omzet bruto, diatur dalam Peraturan Pemerintah Nomor 55 Tahun 2022."
+  },
+  {
+    "id": "Q14",
+    "category": "PAJAK_UMKM",
+    "question": "Berapa batasan omzet bebas pajak (PTKP) per tahun bagi Wajib Pajak Orang Pribadi UMKM?",
+    "expected_source": "04_pajak_dan_keuangan_umkm.md",
+    "required_keywords": ["500 juta", "Rp500.000.000", "bebas pajak", "Orang Pribadi"],
+    "reference_answer": "Wajib Pajak Orang Pribadi dengan peredaran bruto kumulatif sampai dengan Rp500.000.000 (lima ratus juta rupiah) dalam 1 tahun pajak tidak dikenakan pajak (bebas PPh)."
+  },
+  {
+    "id": "Q15",
+    "category": "PAJAK_UMKM",
+    "question": "Berapa batas waktu maksimal pemanfaatan tarif PPh Final 0,5% bagi UMKM perseorangan?",
+    "expected_source": "04_pajak_dan_keuangan_umkm.md",
+    "required_keywords": ["7 tahun", "pembukuan", "Orang Pribadi"],
+    "reference_answer": "Bagi Wajib Pajak Orang Pribadi, skema PPh Final 0,5% dapat dimanfaatkan paling lama 7 (tujuh) tahun pajak."
+  },
+  {
+    "id": "Q16",
+    "category": "PAJAK_UMKM",
+    "question": "Apakah pelaku UMKM yang omzetnya di bawah 500 juta rupiah tetap wajib lapor SPT Tahunan?",
+    "expected_source": "04_pajak_dan_keuangan_umkm.md",
+    "required_keywords": ["wajib", "SPT Tahunan", "31 Maret", "DJP Online"],
+    "reference_answer": "Tetap wajib. Pelaku usaha tetap wajib melaporkan SPT Tahunan PPh Orang Pribadi paling lambat tanggal 31 Maret setiap tahunnya melalui DJP Online."
+  },
+  {
+    "id": "Q17",
+    "category": "HPP_BEP",
+    "question": "Sebutkan tiga unsur biaya pembentuk Total Biaya Produksi dalam perhitungan HPP per unit!",
+    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "required_keywords": ["bahan baku", "tenaga kerja", "overhead variabel"],
+    "reference_answer": "Tiga komponennya adalah biaya bahan baku langsung, biaya tenaga kerja langsung, dan biaya overhead pabrik variabel (seperti kemasan dan bahan bakar/listrik)."
+  },
+  {
+    "id": "Q18",
+    "category": "HPP_BEP",
+    "question": "Bagaimana rumus menghitung Titik Impas atau Break-Even Point (BEP) dalam satuan unit?",
+    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "required_keywords": ["Biaya Tetap", "Margin Kontribusi", "Harga Jual", "HPP"],
+    "reference_answer": "BEP (Unit) = Total Biaya Tetap Bulanan / (Harga Jual per Unit - HPP per Unit) atau Biaya Tetap / Margin Kontribusi per Unit."
+  },
+  {
+    "id": "Q19",
+    "category": "HPP_BEP",
+    "question": "Apa akibatnya bagi kelangsungan usaha jika volume penjualan berada di bawah angka BEP unit?",
+    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "required_keywords": ["rugi", "kerugian", "operasional"],
+    "reference_answer": "Usaha akan mengalami kerugian operasional karena pendapatan belum cukup untuk menutupi total biaya tetap bulanan."
+  },
+  {
+    "id": "Q20",
+    "category": "HPP_BEP",
+    "question": "Sebutkan strategi pemasaran digital dengan biaya minim yang efektif untuk UMKM kuliner lokal!",
+    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "required_keywords": ["Google Business", "WhatsApp Business", "konten", "cerita"],
+    "reference_answer": "Membuat profil Google Business (Google Maps), memanfaatkan WhatsApp Business dan katalog, serta membuat konten video proses di balik layar (storytelling) di media sosial."
+  }
+]
