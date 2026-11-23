@@ -392,3 +392,140 @@ def test_default_llm_initialization_uses_gemini_3_1_flash_lite(monkeypatch: pyte
     assert agent.llm is not None
     assert agent.model_name == "gemini-3.1-flash-lite"
     assert getattr(agent.llm, "model", None) == "gemini-3.1-flash-lite"
+
+
+def test_runtime_exceptions_return_safe_error_response_without_crashing():
+    retriever = _make_local_retriever()
+
+    class FailingLLM:
+        def __init__(self, exc: Exception) -> None:
+            self.exc = exc
+
+        def invoke(self, messages: Any, **kwargs: Any) -> AIMessage:
+            raise self.exc
+
+    class FailingAgentExecutor:
+        def __init__(self, exc: Exception) -> None:
+            self.exc = exc
+
+        def invoke(self, payload: Any, **kwargs: Any) -> dict:
+            raise self.exc
+
+    quota_err = RuntimeError("429 RESOURCE_EXHAUSTED: Gemini API quota exceeded")
+    agent_failing_llm = LabaGuardAgent(
+        retriever=retriever,
+        llm=FailingLLM(quota_err),
+        agent_executor=FailingAgentExecutor(ConnectionError("Executor timeout")),
+    )
+
+    # agent_tools mode with failing agent_executor
+    agent_resp = agent_failing_llm.ask("Bagaimana aturan NIB OSS?", mode="agent_tools")
+    assert isinstance(agent_resp, AgentChatResponse)
+    assert agent_resp.mode == "agent_tools"
+    assert agent_resp.error is not None and "Executor timeout" in agent_resp.error
+    assert "kendala" in agent_resp.answer.lower()
+    assert agent_resp.latency_seconds >= 0.0
+
+    # rag_only mode preserves retrieved_chunks and citations even when llm.invoke fails
+    rag_resp = agent_failing_llm.ask("Apa aturan PPh Final PP 20 Tahun 2026?", mode="rag_only", top_k=3)
+    assert isinstance(rag_resp, AgentChatResponse)
+    assert rag_resp.mode == "rag_only"
+    assert rag_resp.error is not None and "429 RESOURCE_EXHAUSTED" in rag_resp.error
+    assert len(rag_resp.retrieved_chunks) == 3
+    assert len(rag_resp.citations) > 0
+    assert "kendala" in rag_resp.answer.lower()
+    assert rag_resp.latency_seconds >= 0.0
+
+    # zero_shot mode with failing llm.invoke
+    zero_resp = agent_failing_llm.ask("Tips pemasaran UMKM", mode="zero_shot")
+    assert isinstance(zero_resp, AgentChatResponse)
+    assert zero_resp.mode == "zero_shot"
+    assert zero_resp.error is not None and "429 RESOURCE_EXHAUSTED" in zero_resp.error
+    assert zero_resp.retrieved_chunks == []
+    assert zero_resp.tool_traces == []
+    assert zero_resp.latency_seconds >= 0.0
+
+    # analyze_profit with failing llm.invoke
+    calc = calculate_marketplace_profit(
+        MarketplaceProfitInput(
+            product_name="Kopi Arabika",
+            hpp_per_unit=20_000,
+            selling_price=45_000,
+        )
+    )
+    fin_resp = agent_failing_llm.analyze_profit(calc)
+    assert isinstance(fin_resp, AgentChatResponse)
+    assert fin_resp.mode == "financial_analysis"
+    assert fin_resp.error is not None and "429 RESOURCE_EXHAUSTED" in fin_resp.error
+    assert "kendala" in fin_resp.answer.lower()
+    assert fin_resp.latency_seconds >= 0.0
+
+    # Empty-message exception (e.g. RuntimeError("")) still populates non-empty response.error
+    silent_err_agent = LabaGuardAgent(retriever=retriever, llm=FailingLLM(RuntimeError("")))
+    silent_resp = silent_err_agent.ask("Uji error kosong", mode="zero_shot")
+    assert silent_resp.error == "RuntimeError"
+
+    # rag_only when retriever returns empty list uses informative placeholder in prompt
+    class EmptyRetriever:
+        def retrieve(self, query: str, top_k: int = 3):
+            return []
+
+    capture_llm = StubLLM(reply="Tidak ada data spesifik ditemukan.")
+    empty_rag_agent = LabaGuardAgent(retriever=EmptyRetriever(), llm=capture_llm)  # type: ignore[arg-type]
+    empty_rag_resp = empty_rag_agent.ask("Kueri tanpa kecocokan", mode="rag_only")
+    assert empty_rag_resp.retrieved_chunks == []
+    assert empty_rag_resp.citations == []
+    assert "Tidak ditemukan potongan dokumen relevan." in capture_llm.calls[-1][-1].content
+
+    # Partial progress in agent_tools (tool succeeds on turn 1, LLM fails on turn 2)
+    class ToolThenFailChatModel(BaseChatModel):
+        turn: int = 0
+
+        @property
+        def _llm_type(self) -> str:
+            return "tool-then-fail"
+
+        def bind_tools(self, tools: Any, **kwargs: Any) -> "ToolThenFailChatModel":
+            return self
+
+        def _generate(
+            self,
+            messages: List[BaseMessage],
+            stop: Optional[List[str]] = None,
+            run_manager: Optional[CallbackManagerForLLMRun] = None,
+            **kwargs: Any,
+        ) -> ChatResult:
+            self.turn += 1
+            if self.turn == 1:
+                return ChatResult(
+                    generations=[
+                        ChatGeneration(
+                            message=AIMessage(
+                                content="",
+                                tool_calls=[
+                                    {
+                                        "name": "search_umkm_regulations",
+                                        "args": {"query": "PP 20 Tahun 2026"},
+                                        "id": "call_fail_after_tool",
+                                        "type": "tool_call",
+                                    }
+                                ],
+                            )
+                        )
+                    ]
+                )
+            raise RuntimeError("503 Service Unavailable on follow-up turn")
+
+    partial_agent = LabaGuardAgent(retriever=retriever, llm=ToolThenFailChatModel())
+    partial_resp = partial_agent.ask("Aturan pajak PP 20/2026?", mode="agent_tools")
+    assert partial_resp.error == "503 Service Unavailable on follow-up turn"
+    assert len(partial_resp.tool_traces) == 1
+    assert partial_resp.tool_traces[0].tool_name == "search_umkm_regulations"
+    assert len(partial_resp.retrieved_chunks) == 3
+    assert len(partial_resp.citations) > 0
+
+    # URL extraction strips trailing punctuation
+    assert agent_module._extract_urls("Lihat https://pajak.go.id/info.,; dan https://oss.go.id!") == [
+        "https://pajak.go.id/info",
+        "https://oss.go.id",
+    ]

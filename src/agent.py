@@ -151,6 +151,10 @@ def _format_ddgs_results(results: Any) -> str:
     return "\n\n".join(lines)
 
 
+def _extract_urls(text: str) -> List[str]:
+    return [match.rstrip(".,;:!?") for match in _URL_PATTERN.findall(text)]
+
+
 def _build_citations(
     retrieved_chunks: List[RagChunk],
     trace_log: List[ToolTrace],
@@ -171,10 +175,10 @@ def _build_citations(
         if trace.tool_name == "open_url" and not trace.output_preview.startswith("OPEN_URL_FAILED:"):
             url_arg = trace.args.get("url")
             if isinstance(url_arg, str):
-                _add(url_arg)
+                _add(url_arg.rstrip(".,;:!?"))
         elif trace.tool_name == "web_search" and not trace.output_preview.startswith("SEARCH_FAILED:"):
-            for match in _URL_PATTERN.findall(trace.output_preview):
-                _add(match.rstrip(".,;:"))
+            for url in _extract_urls(trace.output_preview):
+                _add(url)
 
     return citations
 
@@ -369,6 +373,28 @@ class LabaGuardAgent:
             error="GEMINI_API_KEY belum diatur atau model LLM belum tersedia.",
         )
 
+    def _runtime_error_response(
+        self,
+        exc: Exception,
+        mode: str,
+        start_time: float,
+        retrieved_chunks: Optional[List[RagChunk]] = None,
+        tool_traces: Optional[List[ToolTrace]] = None,
+        prefix: str = "Maaf, terjadi kendala saat memproses permintaan AI",
+    ) -> AgentChatResponse:
+        err_detail = str(exc).strip() or type(exc).__name__
+        chunks = retrieved_chunks or []
+        traces = tool_traces or []
+        return AgentChatResponse(
+            answer=f"{prefix}: {err_detail}",
+            mode=mode,
+            retrieved_chunks=chunks,
+            tool_traces=traces,
+            citations=_build_citations(chunks, traces),
+            latency_seconds=round(time.perf_counter() - start_time, 3),
+            error=err_detail,
+        )
+
     def ask(
         self,
         question: str,
@@ -436,7 +462,7 @@ class LabaGuardAgent:
                 context_str = (
                     "\n\n".join(context_blocks)
                     if context_blocks
-                    else "Tidak ada dokumen relevan yang ditemukan."
+                    else "Tidak ditemukan potongan dokumen relevan."
                 )
                 user_prompt = (
                     f"KONTEKS DOKUMEN RESMI UMKM:\n{context_str}\n\n"
@@ -475,15 +501,12 @@ class LabaGuardAgent:
                 latency_seconds=round(time.perf_counter() - start_time, 3),
             )
         except Exception as exc:
-            citations = _build_citations(retrieved_store, trace_log)
-            return AgentChatResponse(
-                answer=f"Maaf, terjadi kendala saat memproses permintaan AI: {exc}",
+            return self._runtime_error_response(
+                exc=exc,
                 mode=mode,
+                start_time=start_time,
                 retrieved_chunks=retrieved_store,
                 tool_traces=trace_log,
-                citations=citations,
-                latency_seconds=round(time.perf_counter() - start_time, 3),
-                error=str(exc),
             )
 
     def analyze_profit(self, result: MarketplaceProfitResult) -> AgentChatResponse:
@@ -491,19 +514,19 @@ class LabaGuardAgent:
             return self._missing_key_response("financial_analysis")
 
         start_time = time.perf_counter()
-        profit_context = format_profit_context(result)
-        messages = [
-            SystemMessage(content=FINANCIAL_ANALYSIS_SYSTEM_PROMPT),
-            HumanMessage(
-                content=(
-                    "Analisis hasil simulasi profit marketplace berikut:\n\n"
-                    f"{profit_context}\n\n"
-                    "Berikan evaluasi margin, risiko breakeven serta batas diskon aman, "
-                    "catatan pajak bila relevan, dan 3 rekomendasi taktis."
-                )
-            ),
-        ]
         try:
+            profit_context = format_profit_context(result)
+            messages = [
+                SystemMessage(content=FINANCIAL_ANALYSIS_SYSTEM_PROMPT),
+                HumanMessage(
+                    content=(
+                        "Analisis hasil simulasi profit marketplace berikut:\n\n"
+                        f"{profit_context}\n\n"
+                        "Berikan evaluasi margin, risiko breakeven serta batas diskon aman, "
+                        "catatan pajak bila relevan, dan 3 rekomendasi taktis."
+                    )
+                ),
+            ]
             raw_result = self.llm.invoke(messages)
             answer = _extract_response_text(raw_result) or "Maaf, analisis keuangan belum tersedia."
             return AgentChatResponse(
@@ -515,12 +538,9 @@ class LabaGuardAgent:
                 latency_seconds=round(time.perf_counter() - start_time, 3),
             )
         except Exception as exc:
-            return AgentChatResponse(
-                answer=f"Maaf, terjadi kendala saat menganalisis simulasi profit: {exc}",
+            return self._runtime_error_response(
+                exc=exc,
                 mode="financial_analysis",
-                retrieved_chunks=[],
-                tool_traces=[],
-                citations=[],
-                latency_seconds=round(time.perf_counter() - start_time, 3),
-                error=str(exc),
+                start_time=start_time,
+                prefix="Maaf, terjadi kendala saat menganalisis simulasi profit",
             )
