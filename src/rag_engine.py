@@ -140,6 +140,29 @@ def _docs_to_tfidf_chunks(documents: List[Document]) -> List[DocumentChunk]:
     ]
 
 
+def _describe_embeddings(embeddings: Any) -> Dict[str, Any]:
+    cls = type(embeddings)
+    embedding_class = f"{cls.__module__}.{cls.__qualname__}"
+    embedding_name = str(
+        getattr(embeddings, "model", None)
+        or getattr(embeddings, "model_name", None)
+        or cls.__name__
+    )
+    raw_dim = getattr(embeddings, "size", None)
+    if raw_dim is None:
+        raw_dim = getattr(embeddings, "output_dimensionality", None)
+    if raw_dim is None:
+        raw_dim = getattr(embeddings, "dimension", None)
+    if raw_dim is None:
+        raw_dim = getattr(embeddings, "dim", None)
+    embedding_dim = int(raw_dim) if raw_dim is not None else None
+    return {
+        "embedding_class": embedding_class,
+        "embedding_name": embedding_name,
+        "embedding_dim": embedding_dim,
+    }
+
+
 class HybridRAGRetriever:
     """Hybrid FAISS vector retriever with automatic local TF-IDF fallback."""
 
@@ -154,6 +177,7 @@ class HybridRAGRetriever:
         self.kb_dir = Path(kb_dir)
         self.index_dir = Path(index_dir)
         self.prefer_faiss = prefer_faiss
+        clean_api_key = api_key.strip() if isinstance(api_key, str) else None
 
         raw_docs = load_markdown_and_pdf_documents(self.kb_dir)
         self._documents = split_umkm_documents(raw_docs)
@@ -170,7 +194,7 @@ class HybridRAGRetriever:
             self.fallback_reason = "Mode retriever lokal TF-IDF dipilih secara eksplisit."
             return
 
-        if embedding_model is None and not api_key:
+        if embedding_model is None and not clean_api_key:
             self.fallback_reason = (
                 "GEMINI_API_KEY tidak tersedia; menggunakan retriever TF-IDF lokal."
             )
@@ -182,7 +206,7 @@ class HybridRAGRetriever:
                 if embedding_model is not None
                 else GoogleGenerativeAIEmbeddings(
                     model=DEFAULT_EMBEDDING_MODEL,
-                    google_api_key=api_key,
+                    google_api_key=clean_api_key,
                 )
             )
             self._vectorstore = self._load_or_build_faiss(self._documents)
@@ -197,6 +221,7 @@ class HybridRAGRetriever:
 
     def _load_or_build_faiss(self, split_docs: List[Document]) -> FAISS:
         checksum = _compute_kb_checksum(self.kb_dir)
+        emb_info = _describe_embeddings(self._embeddings)
         manifest_path = self.index_dir / "manifest.json"
         faiss_file = self.index_dir / "index.faiss"
         pkl_file = self.index_dir / "index.pkl"
@@ -204,9 +229,16 @@ class HybridRAGRetriever:
         if manifest_path.exists() and faiss_file.exists() and pkl_file.exists():
             try:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                dim_matches = (
+                    emb_info["embedding_dim"] is None
+                    or manifest.get("embedding_dim") == emb_info["embedding_dim"]
+                )
                 if (
                     manifest.get("checksum") == checksum
                     and manifest.get("doc_count") == len(split_docs)
+                    and manifest.get("embedding_class") == emb_info["embedding_class"]
+                    and manifest.get("embedding_name") == emb_info["embedding_name"]
+                    and dim_matches
                 ):
                     return FAISS.load_local(
                         str(self.index_dir),
@@ -220,9 +252,17 @@ class HybridRAGRetriever:
         self.index_dir.mkdir(parents=True, exist_ok=True)
         vectorstore = FAISS.from_documents(split_docs, self._embeddings)
         vectorstore.save_local(str(self.index_dir))
+        index_dim = (
+            int(vectorstore.index.d)
+            if getattr(vectorstore, "index", None) is not None
+            else emb_info["embedding_dim"]
+        )
         manifest_payload = {
             "checksum": checksum,
             "doc_count": len(split_docs),
+            "embedding_class": emb_info["embedding_class"],
+            "embedding_name": emb_info["embedding_name"],
+            "embedding_dim": index_dim,
         }
         manifest_path.write_text(
             json.dumps(manifest_payload, indent=2), encoding="utf-8"

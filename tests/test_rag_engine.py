@@ -229,3 +229,45 @@ def test_add_pdf_falls_back_to_tfidf_if_embedding_fails_mid_session(tmp_path: Pa
     results = retriever.retrieve("kerajinan anyaman bambu tasikmalaya", top_k=3)
     assert any(r.source_file == pdf_path.name for r in results)
 
+
+def test_faiss_rebuilds_when_embedding_dimension_changes_on_same_index_dir(tmp_path: Path):
+    shared_index_dir = tmp_path / "shared_faiss_index"
+
+    retriever_16 = HybridRAGRetriever(
+        kb_dir=KB_DIR,
+        index_dir=shared_index_dir,
+        embedding_model=DeterministicFakeEmbeddings(size=16),
+        prefer_faiss=True,
+    )
+    assert retriever_16.active_backend == "faiss"
+    results_16 = retriever_16.retrieve("PP 20 Tahun 2026 pajak UMKM", top_k=3)
+    assert len(results_16) == 3
+    assert all(r.backend == "faiss" for r in results_16)
+
+    # Switch embedding dimension on the same index_dir; must rebuild cleanly instead of falling back
+    retriever_32 = HybridRAGRetriever(
+        kb_dir=KB_DIR,
+        index_dir=shared_index_dir,
+        embedding_model=DeterministicFakeEmbeddings(size=32),
+        prefer_faiss=True,
+    )
+    assert retriever_32.active_backend == "faiss"
+    assert retriever_32.fallback_reason is None
+    results_32 = retriever_32.retrieve("PP 20 Tahun 2026 pajak UMKM", top_k=3)
+    assert len(results_32) == 3
+    assert all(r.backend == "faiss" for r in results_32)
+    assert retriever_32.active_backend == "faiss"
+
+
+def test_whitespace_api_key_falls_back_to_tfidf_without_api_call(tmp_path: Path):
+    retriever = HybridRAGRetriever(
+        kb_dir=KB_DIR,
+        index_dir=tmp_path / "ws_index",
+        api_key="   \t\n  ",
+        embedding_model=None,
+        prefer_faiss=True,
+    )
+    assert retriever.active_backend == "tfidf_fallback"
+    assert retriever.fallback_reason is not None
+
+
