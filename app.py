@@ -31,6 +31,11 @@ KB_DIR = PROJECT_ROOT / "data" / "knowledge_base"
 FAISS_INDEX_DIR = PROJECT_ROOT / "data" / "faiss_umkm_index"
 DATASET_V2_PATH = PROJECT_ROOT / "data" / "eval_dataset_v2.json"
 
+
+def _get_results_dir() -> Path:
+    override = os.environ.get("LABAGUARD_RESULTS_DIR", "").strip()
+    return Path(override) if override else (PROJECT_ROOT / "results")
+
 MODE_OPTIONS: Dict[str, str] = {
     "Agentic RAG + Tools": "agent_tools",
     "FAISS Vector RAG": "rag_only",
@@ -281,7 +286,7 @@ def build_waterfall_figure(
             result.effective_price - result.marketplace_fee - result.pph22_tax,
             result.net_profit,
         ]
-    for idx in range(len(cum_levels) - 1):
+    for idx in range(len(cum_levels)):
         ax.plot(
             [idx + 0.29, idx + 0.71],
             [cum_levels[idx], cum_levels[idx]],
@@ -667,6 +672,11 @@ summary:focus-visible,
     line-height: 1.5;
     overflow-wrap: anywhere;
 }
+.trace-box pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-x: auto;
+}
 
 .sidebar-status-box {
     background-color: var(--bg-surface);
@@ -710,6 +720,7 @@ summary:focus-visible,
         flex: 1 1 100% !important;
     }
     [data-baseweb="tab"],
+    [data-baseweb="select"] > div,
     button,
     input,
     select,
@@ -904,6 +915,37 @@ def _render_citations_expander(
                 st.markdown(f"- `{cit}`")
 
 
+def _render_single_chat_message(
+    msg: Dict[str, Any],
+    retriever: HybridRAGRetriever,
+    selected_mode_code: str,
+) -> None:
+    role = msg.get("role", "assistant")
+    with st.chat_message(role):
+        if role == "assistant":
+            if msg.get("warning"):
+                st.warning(msg["warning"])
+            if msg.get("error"):
+                st.error(
+                    f"Terjadi kendala saat memanggil model AI: {msg['error']}. "
+                    "Periksa kunci GEMINI_API_KEY atau kuota API di sidebar."
+                )
+            st.markdown(msg.get("content", ""))
+
+            _render_tool_traces_expander(msg.get("tool_traces", []))
+            _render_citations_expander(
+                msg.get("retrieved_chunks", []),
+                msg.get("citations", []),
+            )
+            latency_val = float(msg.get("latency", 0.0) or 0.0)
+            mode_tag = msg.get("mode", selected_mode_code)
+            st.caption(
+                f"Mode: {mode_tag} | Retriever: {retriever.active_backend} | Latensi: {latency_val:.3f} detik"
+            )
+        else:
+            st.markdown(msg.get("content", ""))
+
+
 def _render_chat_tab(
     retriever: HybridRAGRetriever,
     effective_api_key: str,
@@ -926,50 +968,55 @@ def _render_chat_tab(
             if st.button(label, key=f"quick_prompt_{idx + 1}", width="stretch"):
                 triggered_prompt = prompt_text
 
+    # Create chat feed container before st.chat_input so messages and empty state render above the input box
+    chat_container = st.container()
     chat_input_val = st.chat_input(
         "Tanyakan simulasi profit marketplace, PMK 37/2025, PP 20/2026, NIB, atau halal SEHATI...",
         key="main_chat_input",
     )
     active_query = chat_input_val or triggered_prompt
 
-    if active_query and active_query.strip():
-        clean_query = active_query.strip()
-        history_payload = [
-            {"role": m["role"], "content": m["content"]}
-            for m in st.session_state["chat_messages"]
-            if m.get("role") in ("user", "assistant") and m.get("content")
-        ]
-        st.session_state["chat_messages"].append({"role": "user", "content": clean_query})
-
-        if not effective_api_key:
-            retrieved_local = (
-                retriever.retrieve(clean_query, top_k=3)
-                if selected_mode_code in ("agent_tools", "rag_only")
-                else []
-            )
-            local_chunks_payload = [
-                {
-                    "source_file": c.source_file,
-                    "section_title": c.section_title,
-                    "score": c.score,
-                    "backend": c.backend,
-                    "content": c.content,
-                }
-                for c in retrieved_local
+    with chat_container:
+        if active_query and active_query.strip():
+            clean_query = active_query.strip()
+            history_payload = [
+                {"role": m["role"], "content": m["content"]}
+                for m in st.session_state["chat_messages"]
+                if m.get("role") in ("user", "assistant") and m.get("content")
             ]
-            local_citations = list(
-                dict.fromkeys(f"{c.source_file} ({c.section_title})" for c in retrieved_local)
-            )
-            fallback_msg = (
-                "GEMINI_API_KEY belum diisi di sidebar, sehingga model bahasa belum aktif. "
-                + (
-                    "Berikut cuplikan dokumen regulasi lokal yang ditemukan oleh retriever:"
-                    if local_chunks_payload
-                    else "Masukkan GEMINI_API_KEY untuk menjalankan mode Zero-Shot, atau gunakan Tab Simulator Harga & Anti-Rugi secara offline."
+            st.session_state["chat_messages"].append({"role": "user", "content": clean_query})
+
+            for msg in st.session_state["chat_messages"]:
+                _render_single_chat_message(msg, retriever, selected_mode_code)
+
+            if not effective_api_key:
+                retrieved_local = (
+                    retriever.retrieve(clean_query, top_k=3)
+                    if selected_mode_code in ("agent_tools", "rag_only")
+                    else []
                 )
-            )
-            st.session_state["chat_messages"].append(
-                {
+                local_chunks_payload = [
+                    {
+                        "source_file": c.source_file,
+                        "section_title": c.section_title,
+                        "score": c.score,
+                        "backend": c.backend,
+                        "content": c.content,
+                    }
+                    for c in retrieved_local
+                ]
+                local_citations = list(
+                    dict.fromkeys(f"{c.source_file} ({c.section_title})" for c in retrieved_local)
+                )
+                fallback_msg = (
+                    "GEMINI_API_KEY belum diisi di sidebar, sehingga model bahasa belum aktif. "
+                    + (
+                        "Berikut cuplikan dokumen regulasi lokal yang ditemukan oleh retriever:"
+                        if local_chunks_payload
+                        else "Masukkan GEMINI_API_KEY untuk menjalankan mode Zero-Shot, atau gunakan Tab Simulator Harga & Anti-Rugi secara offline."
+                    )
+                )
+                assistant_msg: Dict[str, Any] = {
                     "role": "assistant",
                     "content": fallback_msg,
                     "mode": f"{selected_mode_code}_offline_fallback",
@@ -980,42 +1027,40 @@ def _render_chat_tab(
                     "warning": "GEMINI_API_KEY belum diisi. Masukkan API key di sidebar untuk mengaktifkan generasi jawaban AI.",
                     "error": None,
                 }
-            )
-        else:
-            agent = LabaGuardAgent(
-                retriever=retriever,
-                api_key=effective_api_key,
-                model_name=DEFAULT_MODEL_NAME,
-            )
-            mode_label = MODE_CODE_TO_LABEL.get(selected_mode_code, selected_mode_code)
-            with st.spinner(f"Memproses pertanyaan pada mode {mode_label}..."):
-                resp = agent.ask(
-                    clean_query,
-                    chat_history=history_payload,
-                    mode=selected_mode_code,  # type: ignore[arg-type]
-                    top_k=3,
+            else:
+                agent = LabaGuardAgent(
+                    retriever=retriever,
+                    api_key=effective_api_key,
+                    model_name=DEFAULT_MODEL_NAME,
                 )
+                mode_label = MODE_CODE_TO_LABEL.get(selected_mode_code, selected_mode_code)
+                with st.spinner(f"Memproses pertanyaan pada mode {mode_label}..."):
+                    resp = agent.ask(
+                        clean_query,
+                        chat_history=history_payload,
+                        mode=selected_mode_code,  # type: ignore[arg-type]
+                        top_k=3,
+                    )
 
-            traces_payload = [
-                {
-                    "tool_name": t.tool_name,
-                    "args": t.args,
-                    "output_preview": t.output_preview,
-                }
-                for t in resp.tool_traces
-            ]
-            chunks_payload = [
-                {
-                    "source_file": c.source_file,
-                    "section_title": c.section_title,
-                    "score": c.score,
-                    "backend": c.backend,
-                    "content": c.content,
-                }
-                for c in resp.retrieved_chunks
-            ]
-            st.session_state["chat_messages"].append(
-                {
+                traces_payload = [
+                    {
+                        "tool_name": t.tool_name,
+                        "args": t.args,
+                        "output_preview": t.output_preview,
+                    }
+                    for t in resp.tool_traces
+                ]
+                chunks_payload = [
+                    {
+                        "source_file": c.source_file,
+                        "section_title": c.section_title,
+                        "score": c.score,
+                        "backend": c.backend,
+                        "content": c.content,
+                    }
+                    for c in resp.retrieved_chunks
+                ]
+                assistant_msg = {
                     "role": "assistant",
                     "content": resp.answer,
                     "mode": resp.mode,
@@ -1026,53 +1071,33 @@ def _render_chat_tab(
                     "warning": None,
                     "error": resp.error,
                 }
+
+            st.session_state["chat_messages"].append(assistant_msg)
+            _render_single_chat_message(assistant_msg, retriever, selected_mode_code)
+            return
+
+        messages = st.session_state.get("chat_messages", [])
+        if not messages:
+            mode_name = MODE_CODE_TO_LABEL.get(selected_mode_code, selected_mode_code)
+            backend_label = (
+                "FAISS Vector"
+                if retriever.active_backend == "faiss"
+                else "TF-IDF Fallback"
             )
+            st.markdown(
+                f'<div class="empty-state-box">'
+                f'<div class="empty-state-title">Siap Memulai Konsultasi LabaGuard UMKM</div>'
+                f'<p class="empty-state-body">'
+                f'Mode aktif saat ini: <strong>{html.escape(mode_name)}</strong> dengan retriever '
+                f'<strong>{backend_label}</strong>. Pilih salah satu tombol Pertanyaan Cepat di atas '
+                f'atau tulis pertanyaan Anda pada kolom pesan di bawah.'
+                f"</p></div>",
+                unsafe_allow_html=True,
+            )
+            return
 
-    messages = st.session_state.get("chat_messages", [])
-    if not messages:
-        mode_name = MODE_CODE_TO_LABEL.get(selected_mode_code, selected_mode_code)
-        backend_label = (
-            "FAISS Vector"
-            if retriever.active_backend == "faiss"
-            else "TF-IDF Fallback"
-        )
-        st.markdown(
-            f'<div class="empty-state-box">'
-            f'<div class="empty-state-title">Siap Memulai Konsultasi LabaGuard UMKM</div>'
-            f'<p class="empty-state-body">'
-            f'Mode aktif saat ini: <strong>{html.escape(mode_name)}</strong> dengan retriever '
-            f'<strong>{backend_label}</strong>. Pilih salah satu tombol Pertanyaan Cepat di atas '
-            f'atau tulis pertanyaan Anda pada kolom pesan di bawah.'
-            f"</p></div>",
-            unsafe_allow_html=True,
-        )
-        return
-
-    for msg in messages:
-        role = msg.get("role", "assistant")
-        with st.chat_message(role):
-            if role == "assistant":
-                if msg.get("warning"):
-                    st.warning(msg["warning"])
-                if msg.get("error"):
-                    st.error(
-                        f"Terjadi kendala saat memanggil model AI: {msg['error']}. "
-                        "Periksa kunci GEMINI_API_KEY atau kuota API di sidebar."
-                    )
-                st.markdown(msg.get("content", ""))
-
-                _render_tool_traces_expander(msg.get("tool_traces", []))
-                _render_citations_expander(
-                    msg.get("retrieved_chunks", []),
-                    msg.get("citations", []),
-                )
-                latency_val = float(msg.get("latency", 0.0) or 0.0)
-                mode_tag = msg.get("mode", selected_mode_code)
-                st.caption(
-                    f"Mode: {mode_tag} | Retriever: {retriever.active_backend} | Latensi: {latency_val:.3f} detik"
-                )
-            else:
-                st.markdown(msg.get("content", ""))
+        for msg in messages:
+            _render_single_chat_message(msg, retriever, selected_mode_code)
 
 
 def _render_simulator_tab(
@@ -1221,8 +1246,9 @@ def _render_simulator_tab(
         st.markdown(
             f'<div class="status-banner {banner_cls}">'
             f'<div class="status-banner-tag">STATUS: {res.profit_status}</div>'
-            f'<div class="status-banner-main mono-num">Laba Bersih: {format_idr(res.net_profit)} / unit '
-            f'({format_pct(res.net_margin_pct)})</div>'
+            f'<div class="status-banner-main">Laba Bersih: '
+            f'<span class="mono-num">{format_idr(res.net_profit)}</span> / unit '
+            f'(<span class="mono-num">{format_pct(res.net_margin_pct)}</span>)</div>'
             f'<div class="status-banner-sub">{status_desc} '
             f'Penerimaan bersih (net payout) ke toko: <span class="mono-num">{format_idr(res.net_payout)}</span>.</div>'
             f"</div>",
@@ -1383,9 +1409,11 @@ def _render_evaluation_tab() -> None:
         "Menampilkan hasil pengujian empiris nyata dari results/eval_results.json tanpa angka buatan."
     )
 
-    eval_results = evaluator.load_evaluation_results("results/eval_results.json")
+    results_dir = _get_results_dir()
+    eval_results = evaluator.load_evaluation_results(results_dir / "eval_results.json")
+    summary_by_mode = eval_results.get("summary_by_mode") if isinstance(eval_results, dict) else None
 
-    if eval_results is None or not isinstance(eval_results.get("summary_by_mode"), dict):
+    if eval_results is None or not isinstance(summary_by_mode, dict) or not summary_by_mode:
         total_q, cat_counts = _summarize_dataset_structure()
         st.markdown(
             '<div class="empty-state-box">'
@@ -1424,7 +1452,7 @@ def _render_evaluation_tab() -> None:
                 "- **Average Response Latency (detik):** rata-rata waktu respons tiap konfigurasi."
             )
 
-        offline_path = Path("results/offline_verification.json")
+        offline_path = results_dir / "offline_verification.json"
         if offline_path.exists():
             offline_data = evaluator.load_evaluation_results(offline_path)
             if offline_data is not None:
@@ -1494,8 +1522,8 @@ def _render_evaluation_tab() -> None:
             st.markdown("#### Perbandingan Akurasi Retrieval (`Recall@3`)")
             st.dataframe(pd.DataFrame(ret_rows), width="stretch", hide_index=True)
 
-    acc_chart = Path("results/chart_accuracy_comparison.png")
-    trd_chart = Path("results/chart_tradeoff_latency.png")
+    acc_chart = results_dir / "chart_accuracy_comparison.png"
+    trd_chart = results_dir / "chart_tradeoff_latency.png"
     if acc_chart.exists() or trd_chart.exists():
         st.markdown("#### Grafik Bukti Empiris")
         ch_c1, ch_c2 = st.columns(2)
@@ -1534,7 +1562,7 @@ def _render_evaluation_tab() -> None:
                         "Pertanyaan": str(rec.get("question", ""))[:90],
                         "Sumber Harapan": rec.get("expected_source", ""),
                         "Latensi Agentic (s)": modes_info.get("agent_tools", {}).get(
-                            "latency_seconds", "-"
+                            "latency_seconds", None
                         ),
                     }
                 )

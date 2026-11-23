@@ -1,11 +1,17 @@
+import json
 from pathlib import Path
+import tempfile
 from typing import Any, Dict
 
+from langchain_core.embeddings import FakeEmbeddings
 import pymupdf
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from scripts.generate_poster_charts import generate_charts
+import src.agent as agent_module
 import src.evaluator as evaluator_module
+import src.rag_engine as rag_module
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -67,6 +73,10 @@ def test_app_initial_load_renders_three_tabs_and_sidebar_controls(
     tab1_text = _collect_tab_text(at.tabs[0])
     assert "LabaGuard UMKM" in tab1_text
 
+    # Empty-state chat container must render visually ABOVE st.chat_input
+    tab1_children = list(at.tabs[0].children.values())
+    assert type(tab1_children[-1]).__name__ == "ChatInput"
+
 
 def test_tab2_simulator_calculation_and_invalid_deduction_error(
     monkeypatch: pytest.MonkeyPatch,
@@ -81,6 +91,7 @@ def test_tab2_simulator_calculation_and_invalid_deduction_error(
     tab2_text = _collect_tab_text(tab2)
     assert "PROFIT_AMAN" in tab2_text
     assert "Harga Minimal Anti-Rugi" in tab2_text
+    assert '<div class="status-banner-main">Laba Bersih: <span class="mono-num">' in tab2_text
 
     # Test switching channel preset updates fees cleanly
     tab2.selectbox[0].select("Langsung / WhatsApp")
@@ -120,68 +131,105 @@ def test_tab2_simulator_calculation_and_invalid_deduction_error(
     assert "GEMINI_API_KEY" in tab2_exempt_text
 
 
-def test_tab3_honest_empty_state_and_loaded_results_rendering(
+def test_tab3_honest_empty_state_and_loaded_results_with_charts_and_records(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    real_load_eval = evaluator_module.load_evaluation_results
     _set_offline_test_env(monkeypatch)
 
-    at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
-    assert not at.exception
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        monkeypatch.setenv("LABAGUARD_RESULTS_DIR", str(tmp_path))
 
-    tab3_text = _collect_tab_text(at.tabs[2])
-    assert "python scripts/run_evaluation.py" in tab3_text
-    assert "python scripts/generate_poster_charts.py" in tab3_text
-    assert "Baseline Zero-Shot LLM" in tab3_text
-    assert "LabaGuard Agentic" in tab3_text
+        # 1. Absent eval_results.json shows honest empty state
+        at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
+        assert not at.exception
+        tab3_text = _collect_tab_text(at.tabs[2])
+        assert "python scripts/run_evaluation.py" in tab3_text
+        assert "python scripts/generate_poster_charts.py" in tab3_text
+        assert "Baseline Zero-Shot LLM" in tab3_text
+        assert "LabaGuard Agentic" in tab3_text
 
-    # Also verify rendering when real-shaped evaluation results dict is returned
-    sample_eval: Dict[str, Any] = {
-        "evaluated_samples": 30,
-        "metadata": {
-            "model_name": "gemini-3.1-flash-lite",
-            "dataset_path": "data/eval_dataset_v2.json",
-            "retriever_backend": "faiss",
-            "generated_at_utc": "2026-11-23T15:00:00+00:00",
-        },
-        "summary_by_mode": {
-            "zero_shot": {
-                "avg_fact_coverage": 0.45,
-                "fact_coverage_regulasi_2025_2026": 0.30,
-                "fact_coverage_legalitas": 0.60,
-                "numerical_accuracy_pct": 20.0,
-                "citation_rate_pct": 10.0,
-                "avg_latency_seconds": 1.1,
-                "overall_score_pct": 36.67,
+        # 2. Empty summary_by_mode dict {} also guards into honest empty state
+        monkeypatch.setattr(
+            evaluator_module,
+            "load_evaluation_results",
+            lambda *a, **kw: {"evaluated_samples": 0, "summary_by_mode": {}},
+        )
+        at_empty_dict = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
+        assert not at_empty_dict.exception
+        assert "Hasil Evaluasi Live Belum Tersedia" in _collect_tab_text(at_empty_dict.tabs[2])
+
+        # 3. Loaded results with non-empty records (including missing latency) and PNG charts
+        sample_eval: Dict[str, Any] = {
+            "evaluated_samples": 30,
+            "metadata": {
+                "model_name": "gemini-3.1-flash-lite",
+                "dataset_path": "data/eval_dataset_v2.json",
+                "retriever_backend": "faiss",
+                "generated_at_utc": "2026-11-23T15:00:00+00:00",
             },
-            "rag_only": {
-                "avg_fact_coverage": 0.80,
-                "fact_coverage_regulasi_2025_2026": 0.78,
-                "fact_coverage_legalitas": 0.82,
-                "numerical_accuracy_pct": 30.0,
-                "citation_rate_pct": 95.0,
-                "avg_latency_seconds": 1.4,
-                "overall_score_pct": 63.33,
+            "summary_by_mode": {
+                "zero_shot": {
+                    "avg_fact_coverage": 0.45,
+                    "fact_coverage_regulasi_2025_2026": 0.30,
+                    "fact_coverage_legalitas": 0.60,
+                    "numerical_accuracy_pct": 20.0,
+                    "citation_rate_pct": 10.0,
+                    "avg_latency_seconds": 1.1,
+                    "overall_score_pct": 36.67,
+                },
+                "rag_only": {
+                    "avg_fact_coverage": 0.80,
+                    "fact_coverage_regulasi_2025_2026": 0.78,
+                    "fact_coverage_legalitas": 0.82,
+                    "numerical_accuracy_pct": 30.0,
+                    "citation_rate_pct": 95.0,
+                    "avg_latency_seconds": 1.4,
+                    "overall_score_pct": 63.33,
+                },
+                "agent_tools": {
+                    "avg_fact_coverage": 0.90,
+                    "fact_coverage_regulasi_2025_2026": 0.88,
+                    "fact_coverage_legalitas": 0.92,
+                    "numerical_accuracy_pct": 100.0,
+                    "citation_rate_pct": 100.0,
+                    "avg_latency_seconds": 2.9,
+                    "overall_score_pct": 93.33,
+                },
             },
-            "agent_tools": {
-                "avg_fact_coverage": 0.90,
-                "fact_coverage_regulasi_2025_2026": 0.88,
-                "fact_coverage_legalitas": 0.92,
-                "numerical_accuracy_pct": 100.0,
-                "citation_rate_pct": 100.0,
-                "avg_latency_seconds": 2.9,
-                "overall_score_pct": 93.33,
+            "retrieval_comparison": {
+                "tfidf": {"total_questions": 20, "hits": 18, "recall_at_3_pct": 90.0},
+                "faiss": {"total_questions": 20, "hits": 20, "recall_at_3_pct": 100.0},
             },
-        },
-        "retrieval_comparison": {
-            "tfidf": {"total_questions": 20, "hits": 18, "recall_at_3_pct": 90.0},
-            "faiss": {"total_questions": 20, "hits": 20, "recall_at_3_pct": 100.0},
-        },
-        "records": [],
-    }
-    monkeypatch.setattr(evaluator_module, "load_evaluation_results", lambda *a, **kw: sample_eval)
-    at_loaded = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
-    assert not at_loaded.exception
-    assert len(at_loaded.tabs[2].dataframe) >= 1
+            "records": [
+                {
+                    "id": "Q01",
+                    "category": "REGULASI_2025_2026",
+                    "question": "Bagaimana aturan PPh 22 marketplace pada PMK 37/2025?",
+                    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+                    "modes": {"agent_tools": {"latency_seconds": 2.15}},
+                },
+                {
+                    "id": "Q02",
+                    "category": "LEGALITAS_UMKM",
+                    "question": "Apa syarat NIB OSS RBA mikro?",
+                    "expected_source": "01_panduan_nib_oss.md",
+                    "modes": {},
+                },
+            ],
+        }
+        eval_json_path = tmp_path / "eval_results.json"
+        eval_json_path.write_text(json.dumps(sample_eval), encoding="utf-8")
+        monkeypatch.setattr(evaluator_module, "load_evaluation_results", real_load_eval)
+        generate_charts(results_path=eval_json_path, output_dir=tmp_path)
+
+        at_loaded = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
+        assert not at_loaded.exception
+        tab3_loaded = at_loaded.tabs[2]
+        assert len(tab3_loaded.dataframe) >= 3
+        assert len(tab3_loaded.expander) >= 1
+        assert len(tab3_loaded.image) == 2
 
 
 def test_tab1_quick_prompt_without_api_key_shows_friendly_fallback(
@@ -202,6 +250,83 @@ def test_tab1_quick_prompt_without_api_key_shows_friendly_fallback(
     after_text = _collect_tab_text(tab1_after)
     assert "GEMINI_API_KEY" in after_text
     assert len(tab1_after.expander) >= 1 or "04_pajak_umkm_pp20_2026_pmk37_2025.md" in after_text
+    # Chat messages remain visually above ChatInput
+    assert type(list(tab1_after.children.values())[-1]).__name__ == "ChatInput"
+
+
+def test_tab1_keyed_agent_shows_traces_citations_and_resets_chat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_offline_test_env(monkeypatch)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_idx = Path(tmp_dir) / "faiss_idx"
+        orig_retriever_cls = rag_module.HybridRAGRetriever
+
+        class IsolatedRetriever(orig_retriever_cls):
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                kwargs["index_dir"] = tmp_idx
+                kwargs["embedding_model"] = FakeEmbeddings(size=16)
+                super().__init__(*args, **kwargs)
+
+        class StubAgent:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            def ask(self, question: str, **kwargs: Any) -> agent_module.AgentChatResponse:
+                return agent_module.AgentChatResponse(
+                    answer="PPh Pasal 22 marketplace sebesar 0,5% diatur dalam PMK Nomor 37 Tahun 2025.",
+                    mode=str(kwargs.get("mode", "agent_tools")),
+                    retrieved_chunks=[
+                        rag_module.RagChunk(
+                            chunk_id="chunk_001",
+                            source_file="04_pajak_umkm_pp20_2026_pmk37_2025.md",
+                            section_title="PMK Nomor 37 Tahun 2025",
+                            content="Pemungutan PPh Pasal 22 sebesar 0,5% atas peredaran bruto.",
+                            score=0.92,
+                            backend="faiss",
+                        )
+                    ],
+                    tool_traces=[
+                        agent_module.ToolTrace(
+                            tool_name="search_umkm_regulations",
+                            args={"query": question},
+                            output_preview="Ditemukan PMK Nomor 37 Tahun 2025.",
+                        )
+                    ],
+                    citations=[
+                        "04_pajak_umkm_pp20_2026_pmk37_2025.md (PMK Nomor 37 Tahun 2025)",
+                        "https://pajak.go.id/pmk-37-2025",
+                    ],
+                    latency_seconds=0.35,
+                )
+
+        monkeypatch.setattr(rag_module, "HybridRAGRetriever", IsolatedRetriever)
+        monkeypatch.setattr(agent_module, "LabaGuardAgent", StubAgent)
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key-offline-stub")
+
+        at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
+        assert not at.exception
+
+        at.tabs[0].chat_input[0].set_value("Bagaimana aturan PPh 22 marketplace?")
+        at = at.run()
+
+        assert not at.exception
+        tab1 = at.tabs[0]
+        assert len(tab1.chat_message) == 2
+        assert type(list(tab1.children.values())[-1]).__name__ == "ChatInput"
+        tab1_text = _collect_tab_text(tab1)
+        assert "PMK Nomor 37 Tahun 2025" in tab1_text
+        assert "search_umkm_regulations" in tab1_text
+        assert "https://pajak.go.id/pmk-37-2025" in tab1_text
+        assert len(tab1.expander) == 2
+
+        # Reset conversation clears chat history back to empty state
+        at.sidebar.button(key="reset_chat_btn").click()
+        at = at.run()
+        assert not at.exception
+        assert len(at.tabs[0].chat_message) == 0
+        assert "Siap Memulai Konsultasi LabaGuard UMKM" in _collect_tab_text(at.tabs[0])
 
 
 def test_sidebar_pdf_upload_valid_and_corrupt_handling(
@@ -234,7 +359,31 @@ def test_sidebar_pdf_upload_valid_and_corrupt_handling(
     assert "aturan_promo.pdf" in at.sidebar.success[0].value
 
 
-def test_requirements_and_zero_em_dash_compliance() -> None:
+def test_waterfall_connectors_and_compliance_rules() -> None:
+    import app as app_module
+    from src.profit_engine import MarketplaceProfitInput, calculate_marketplace_profit
+
+    res = calculate_marketplace_profit(
+        MarketplaceProfitInput(
+            product_name="Sambal Roa",
+            hpp_per_unit=18000,
+            selling_price=40000,
+            admin_pct=8.0,
+            promo_pct=4.5,
+            fixed_fee_per_order=1250,
+            apply_pph22_05_pct=True,
+        )
+    )
+    fig = app_module.build_waterfall_figure(res, seller_voucher_rupiah=0.0)
+    try:
+        ax = fig.axes[0]
+        # 1 baseline axhline + 4 dotted connectors (including HPP -> Laba Bersih)
+        assert len(ax.lines) == 5
+    finally:
+        import matplotlib.pyplot as plt
+
+        plt.close(fig)
+
     app_src = (ROOT_DIR / "app.py").read_text(encoding="utf-8")
     req_src = (ROOT_DIR / "requirements.txt").read_text(encoding="utf-8")
     test_src = Path(__file__).read_text(encoding="utf-8")
