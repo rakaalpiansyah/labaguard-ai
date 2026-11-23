@@ -591,3 +591,27 @@ def test_stale_chat_history_not_leaked_when_current_turn_aimessage_empty():
     resp = agent.ask("Pertanyaan baru", chat_history=history, mode="agent_tools")
     assert resp.answer == "Maaf, agent tidak menghasilkan jawaban."
     assert "Jawaban lama yang tidak boleh bocor" not in resp.answer
+
+
+def test_open_url_rejects_non_http_schemes_without_calling_requests_get(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    retriever = _make_local_retriever()
+    trace_log: List[ToolTrace] = []
+    called_urls: List[str] = []
+
+    def guarded_requests_get(url: str, *args: Any, **kwargs: Any):
+        called_urls.append(url)
+        raise AssertionError(f"requests.get should not be called for URL: {url}")
+
+    monkeypatch.setattr(agent_module.requests, "get", guarded_requests_get)
+
+    tools = build_umkm_tools(retriever=retriever, trace_log=trace_log)
+    tool_map = {t.name: t for t in tools}
+
+    for bad_url in ("file:///etc/passwd", "ftp://example.com/data.txt", "javascript:alert(1)"):
+        out = tool_map["open_url"].invoke({"url": bad_url})
+        assert out.startswith("OPEN_URL_FAILED")
+        assert "http atau https" in out
+
+    assert called_urls == []

@@ -564,6 +564,15 @@ summary:focus-visible,
     background-color: var(--bg-surface) !important;
     color: var(--text-primary) !important;
 }
+[role="option"]:hover {
+    background-color: #F2EFE9 !important;
+    color: #14221F !important;
+}
+[role="option"][aria-selected="true"] {
+    background-color: #ECFDF5 !important;
+    color: #14221F !important;
+    font-weight: 600 !important;
+}
 [data-testid="stFileUploaderDropzone"] {
     background-color: var(--bg-surface) !important;
     color: var(--text-primary) !important;
@@ -671,7 +680,7 @@ summary:focus-visible,
     margin-bottom: 0.3rem;
 }
 .metric-card-val {
-    font-size: 1.28rem;
+    font-size: clamp(1.05rem, 1.4vw, 1.3rem);
     font-weight: 700;
     color: var(--text-primary);
     line-height: 1.25;
@@ -833,6 +842,29 @@ summary:focus-visible,
     )
 
 
+def _render_retriever_status(status_slot: Any, retriever: HybridRAGRetriever) -> None:
+    doc_count = len(getattr(retriever, "_documents", []))
+    if retriever.active_backend == "faiss":
+        status_slot.markdown(
+            f'<div class="sidebar-status-box">'
+            f'<strong>Backend Aktif:</strong> FAISS Vector (<span class="mono-num">{doc_count}</span> bagian)<br>'
+            f'<strong>Embedding:</strong> <span class="mono-num">models/gemini-embedding-001</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        reason_safe = html.escape(
+            retriever.fallback_reason or "Mode retriever lokal TF-IDF aktif."
+        )
+        status_slot.markdown(
+            f'<div class="sidebar-status-box">'
+            f'<strong>Backend Aktif:</strong> TF-IDF Fallback (<span class="mono-num">{doc_count}</span> bagian)<br>'
+            f'<strong>Alasan:</strong> {reason_safe}'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+
 def _render_sidebar(retriever: HybridRAGRetriever) -> Tuple[str, str]:
     with st.sidebar:
         st.markdown("### LabaGuard UMKM")
@@ -874,26 +906,8 @@ def _render_sidebar(retriever: HybridRAGRetriever) -> Tuple[str, str]:
 
         st.divider()
         st.markdown("#### Status Backend Retriever")
-        doc_count = len(getattr(retriever, "_documents", []))
-        if retriever.active_backend == "faiss":
-            st.markdown(
-                f'<div class="sidebar-status-box">'
-                f'<strong>Backend Aktif:</strong> FAISS Vector (<span class="mono-num">{doc_count}</span> bagian)<br>'
-                f'<strong>Embedding:</strong> <span class="mono-num">models/gemini-embedding-001</span>'
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-        else:
-            reason_safe = html.escape(
-                retriever.fallback_reason or "Mode retriever lokal TF-IDF aktif."
-            )
-            st.markdown(
-                f'<div class="sidebar-status-box">'
-                f'<strong>Backend Aktif:</strong> TF-IDF Fallback (<span class="mono-num">{doc_count}</span> bagian)<br>'
-                f'<strong>Alasan:</strong> {reason_safe}'
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+        retriever_status_slot = st.empty()
+        _render_retriever_status(retriever_status_slot, retriever)
 
         st.divider()
         st.markdown("#### Tambah Dokumen PDF (PyMuPDF)")
@@ -935,6 +949,7 @@ def _render_sidebar(retriever: HybridRAGRetriever) -> Tuple[str, str]:
                         "name": safe_name,
                         "message": f"Gagal memproses PDF: {exc}",
                     }
+                _render_retriever_status(retriever_status_slot, retriever)
 
             outcome = ingest_log[file_sig]
             if outcome["status"] == "ok":
@@ -1564,12 +1579,13 @@ def _render_evaluation_tab() -> None:
                 st.json(offline_data)
         return
 
-    metadata = eval_results.get("metadata", {})
-    evaluated_samples = eval_results.get("evaluated_samples", 0)
+    raw_metadata = eval_results.get("metadata")
+    metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
+    evaluated_samples_safe = html.escape(str(eval_results.get("evaluated_samples", 0)))
     st.markdown(
         f'<div class="surface-card">'
         f'<strong>Model:</strong> <code>{html.escape(str(metadata.get("model_name", DEFAULT_MODEL_NAME)))}</code> | '
-        f'<strong>Jumlah Skenario:</strong> <span class="mono-num">{evaluated_samples}</span> | '
+        f'<strong>Jumlah Skenario:</strong> <span class="mono-num">{evaluated_samples_safe}</span> | '
         f'<strong>Backend Retriever:</strong> <code>{html.escape(str(metadata.get("retriever_backend", "-")))}</code> | '
         f'<strong>Dataset:</strong> <code>{html.escape(str(metadata.get("dataset_path", "data/eval_dataset_v2.json")))}</code>'
         f"</div>",
@@ -1681,7 +1697,8 @@ def main() -> None:
     initial_key = st.session_state.get("gemini_api_key_input", "").strip()
     retriever = _get_session_retriever(initial_key)
     effective_api_key, selected_mode_code = _render_sidebar(retriever)
-    retriever = _get_session_retriever(effective_api_key)
+    if effective_api_key != initial_key:
+        retriever = _get_session_retriever(effective_api_key)
 
     st.markdown(
         '<div class="app-masthead">'

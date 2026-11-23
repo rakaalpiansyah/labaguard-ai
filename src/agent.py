@@ -3,6 +3,7 @@ import os
 import re
 import time
 from typing import Any, Callable, Dict, List, Literal, Optional
+import urllib.parse
 
 from ddgs import DDGS
 from langchain.agents import create_agent
@@ -23,6 +24,8 @@ from src.rag_engine import HybridRAGRetriever, RagChunk
 
 DEFAULT_MODEL_NAME = "gemini-3.1-flash-lite"
 _URL_PATTERN = re.compile(r"https?://[^\s\)\]>\"']+")
+_MAX_OPEN_URL_CHARS = 20_000
+_MAX_OPEN_URL_RAW_HTML_CHARS = 500_000
 
 
 AGENT_SYSTEM_PROMPT = """Anda adalah LabaGuard UMKM, konsultan AI profesional untuk perizinan, perpajakan, dan strategi margin bisnis UMKM Indonesia.
@@ -329,34 +332,39 @@ def build_umkm_tools(
     @tool
     def open_url(url: str) -> str:
         """Ambil dan ekstrak teks utama halaman web dari URL resmi untuk memverifikasi isi pengumuman atau regulasi."""
+        cleaned_url = (url or "").strip()
         try:
-            if not url or not url.strip():
+            if not cleaned_url:
                 output = "OPEN_URL_FAILED: URL tidak boleh kosong."
-            elif open_url_fn is not None:
-                extracted = open_url_fn(url)
-                if extracted is None or not str(extracted).strip():
-                    output = "OPEN_URL_FAILED: Konten halaman kosong atau tidak dapat diekstrak."
-                else:
-                    output = str(extracted).strip()[:20000]
             else:
-                resp = requests.get(
-                    url,
-                    timeout=15,
-                    headers={"User-Agent": "Mozilla/5.0"},
-                )
-                resp.raise_for_status()
-                extracted = trafilatura.extract(resp.text)
-                if not extracted or not extracted.strip():
-                    output = "OPEN_URL_FAILED: Konten teks tidak dapat diekstrak dari halaman."
+                parsed = urllib.parse.urlparse(cleaned_url)
+                if parsed.scheme.lower() not in ("http", "https"):
+                    output = "OPEN_URL_FAILED: Skema URL harus http atau https."
                 else:
-                    output = extracted.strip()[:20000]
+                    if open_url_fn is not None:
+                        extracted = open_url_fn(cleaned_url)
+                    else:
+                        resp = requests.get(
+                            cleaned_url,
+                            timeout=15,
+                            headers={"User-Agent": "Mozilla/5.0"},
+                        )
+                        resp.raise_for_status()
+                        raw_html = (resp.text or "")[:_MAX_OPEN_URL_RAW_HTML_CHARS]
+                        extracted = trafilatura.extract(raw_html)
+
+                    text_clean = str(extracted).strip() if extracted is not None else ""
+                    if not text_clean:
+                        output = "OPEN_URL_FAILED: Konten teks tidak dapat diekstrak dari halaman."
+                    else:
+                        output = text_clean[:_MAX_OPEN_URL_CHARS]
         except Exception as exc:
             output = f"OPEN_URL_FAILED: {exc}"
 
         if url_store is not None and not output.startswith("OPEN_URL_FAILED:"):
-            cleaned_url = url.strip().rstrip(".,;:!?")
-            if cleaned_url and cleaned_url not in url_store:
-                url_store.append(cleaned_url)
+            cite_url = cleaned_url.rstrip(".,;:!?")
+            if cite_url and cite_url not in url_store:
+                url_store.append(cite_url)
 
         trace_log.append(
             ToolTrace(

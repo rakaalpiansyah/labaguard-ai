@@ -27,6 +27,7 @@ MODE_COLORS = {
     "agent_tools": "#0F766E",
 }
 HIGHLIGHT_AMBER = "#D97706"
+STATUS_WARN_FG = "#B45309"
 INK_PRIMARY = "#14221F"
 INK_SECONDARY = "#475551"
 GRID_COLOR = "#CBD5E1"
@@ -186,7 +187,7 @@ def _build_tradeoff_chart(summary_by_mode: Dict[str, Dict[str, Any]], out_dir: P
         zs_score - 2.4 if place_below else zs_score + 2.4,
         f"Ambang Baseline Zero-Shot ({zs_score:.1f}%)",
         fontsize=10,
-        color=HIGHLIGHT_AMBER,
+        color=STATUS_WARN_FG,
         fontweight="bold",
         va="top" if place_below else "bottom",
         ha="right",
@@ -300,16 +301,16 @@ def generate_charts(
         )
 
     data = load_evaluation_results(res_path)
-    if data is None or "summary_by_mode" not in data:
+    summary_by_mode = data.get("summary_by_mode") if isinstance(data, dict) else None
+    if not isinstance(summary_by_mode, dict):
         raise ValueError(
             f"Format hasil evaluasi pada {res_path} tidak valid atau tidak memiliki 'summary_by_mode'."
         )
 
-    summary_by_mode = data["summary_by_mode"]
     for required_mode in MODE_ORDER:
-        if required_mode not in summary_by_mode:
+        if not isinstance(summary_by_mode.get(required_mode), dict):
             raise ValueError(
-                f"Data mode '{required_mode}' tidak ditemukan di summary_by_mode pada {res_path}."
+                f"Data mode '{required_mode}' tidak ditemukan atau tidak valid di summary_by_mode pada {res_path}."
             )
 
     out_dir = Path(output_dir)

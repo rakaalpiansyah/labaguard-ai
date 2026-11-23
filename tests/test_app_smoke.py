@@ -336,11 +336,26 @@ def test_tab1_keyed_agent_shows_traces_citations_and_resets_chat(
 def test_sidebar_pdf_upload_valid_and_corrupt_handling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import re
+
     _set_offline_test_env(monkeypatch)
 
     at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
     assert not at.exception
     assert len(at.sidebar.file_uploader) == 1
+
+    def _extract_sidebar_status_boxes(app_test: AppTest) -> list[str]:
+        return [
+            str(getattr(m, "value", ""))
+            for m in app_test.sidebar.markdown
+            if "Backend Aktif:" in str(getattr(m, "value", ""))
+        ]
+
+    initial_boxes = _extract_sidebar_status_boxes(at)
+    assert len(initial_boxes) == 1
+    initial_match = re.search(r'<span class="mono-num">(\d+)</span> bagian', initial_boxes[0])
+    assert initial_match is not None
+    initial_doc_count = int(initial_match.group(1))
 
     # Corrupt PDF bytes trigger clean st.error
     at.sidebar.file_uploader[0].upload("rusak.pdf", b"bukan file pdf", "application/pdf")
@@ -349,7 +364,7 @@ def test_sidebar_pdf_upload_valid_and_corrupt_handling(
     assert len(at.sidebar.error) >= 1
     assert "rusak.pdf" in at.sidebar.error[0].value
 
-    # Valid PDF bytes are ingested cleanly and show st.success
+    # Valid PDF bytes are ingested cleanly, show st.success, and update sidebar status immediately
     doc = pymupdf.open()
     page = doc.new_page()
     page.insert_text((72, 72), "Ketentuan tambahan promo UMKM 2026: batas voucher maksimal 10 persen.")
@@ -361,6 +376,164 @@ def test_sidebar_pdf_upload_valid_and_corrupt_handling(
     assert not at.exception
     assert len(at.sidebar.success) >= 1
     assert "aturan_promo.pdf" in at.sidebar.success[0].value
+
+    updated_boxes = _extract_sidebar_status_boxes(at)
+    assert len(updated_boxes) == 1
+    updated_match = re.search(r'<span class="mono-num">(\d+)</span> bagian', updated_boxes[0])
+    assert updated_match is not None
+    updated_doc_count = int(updated_match.group(1))
+    assert updated_doc_count > initial_doc_count
+
+
+def test_tab3_escapes_evaluated_samples_and_css_highlights(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_offline_test_env(monkeypatch)
+    xss_payload = '<script>alert("xss")</script>'
+    monkeypatch.setattr(
+        evaluator_module,
+        "load_evaluation_results",
+        lambda *a, **kw: {
+            "evaluated_samples": xss_payload,
+            "metadata": {
+                "model_name": "gemini-3.1-flash-lite",
+                "retriever_backend": "faiss",
+                "dataset_path": "data/eval_dataset_v2.json",
+            },
+            "summary_by_mode": {
+                "zero_shot": {"overall_score_pct": 30.0},
+                "rag_only": {"overall_score_pct": 60.0},
+                "agent_tools": {"overall_score_pct": 90.0},
+            },
+        },
+    )
+
+    at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
+    assert not at.exception
+    tab3_text = _collect_tab_text(at.tabs[2])
+    assert xss_payload not in tab3_text
+    assert "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;" in tab3_text
+
+    app_src = (ROOT_DIR / "app.py").read_text(encoding="utf-8")
+    assert '[role="option"]:hover' in app_src
+    assert '[role="option"][aria-selected="true"]' in app_src
+    assert "#F2EFE9" in app_src
+    assert "#ECFDF5" in app_src
+    assert "clamp(1.05rem, 1.4vw, 1.3rem)" in app_src
+
+
+def test_sidebar_status_reflects_mid_session_fallback_on_pdf_upload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import re
+
+    _set_offline_test_env(monkeypatch)
+
+    class FlakyPdfEmbeddings(FakeEmbeddings):
+        fail_on_add: bool = False
+
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            if self.fail_on_add:
+                raise RuntimeError("429 Quota exceeded during PDF embed")
+            return super().embed_documents(texts)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_idx = Path(tmp_dir) / "faiss_idx"
+        orig_retriever_cls = rag_module.HybridRAGRetriever
+        shared_emb = FlakyPdfEmbeddings(size=16)
+
+        class MidSessionFallbackRetriever(orig_retriever_cls):
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                kwargs["index_dir"] = tmp_idx
+                kwargs["embedding_model"] = shared_emb
+                super().__init__(*args, **kwargs)
+
+        monkeypatch.setattr(rag_module, "HybridRAGRetriever", MidSessionFallbackRetriever)
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key-mid-session-fallback")
+
+        at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
+        assert not at.exception
+
+        initial_boxes = [
+            str(getattr(m, "value", ""))
+            for m in at.sidebar.markdown
+            if "Backend Aktif:" in str(getattr(m, "value", ""))
+        ]
+        assert len(initial_boxes) == 1
+        assert "FAISS Vector" in initial_boxes[0]
+        m0 = re.search(r'<span class="mono-num">(\d+)</span> bagian', initial_boxes[0])
+        assert m0 is not None
+        initial_count = int(m0.group(1))
+
+        # Trigger embedding failure on next PDF upload
+        shared_emb.fail_on_add = True
+        doc = pymupdf.open()
+        page = doc.new_page()
+        page.insert_text((72, 72), "Aturan tambahan UMKM untuk uji fallback mid-session.")
+        pdf_bytes = doc.tobytes()
+        doc.close()
+
+        at.sidebar.file_uploader[0].upload("uji_fallback.pdf", pdf_bytes, "application/pdf")
+        at = at.run()
+        assert not at.exception
+
+        updated_boxes = [
+            str(getattr(m, "value", ""))
+            for m in at.sidebar.markdown
+            if "Backend Aktif:" in str(getattr(m, "value", ""))
+        ]
+        assert len(updated_boxes) == 1
+        assert "TF-IDF Fallback" in updated_boxes[0]
+        assert "429 Quota exceeded during PDF embed" in updated_boxes[0]
+        m1 = re.search(r'<span class="mono-num">(\d+)</span> bagian', updated_boxes[0])
+        assert m1 is not None
+        assert int(m1.group(1)) > initial_count
+
+
+def test_main_skips_duplicate_retriever_lookup_when_key_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app as app_module
+
+    lookup_calls: list[str] = []
+
+    class DummyTabCtx:
+        def __enter__(self) -> "DummyTabCtx":
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+    fake_session_state = {"gemini_api_key_input": "same-key"}
+    monkeypatch.setattr(app_module.st, "session_state", fake_session_state)
+    monkeypatch.setattr(app_module.st, "set_page_config", lambda **kw: None)
+    monkeypatch.setattr(app_module.st, "markdown", lambda *a, **kw: None)
+    monkeypatch.setattr(
+        app_module.st,
+        "tabs",
+        lambda labels: [DummyTabCtx(), DummyTabCtx(), DummyTabCtx()],
+    )
+    monkeypatch.setattr(app_module, "load_env_file", lambda *a, **kw: None)
+    monkeypatch.setattr(app_module, "_init_session_state", lambda: None)
+    monkeypatch.setattr(app_module, "_render_styles", lambda: None)
+    monkeypatch.setattr(
+        app_module,
+        "_get_session_retriever",
+        lambda key: lookup_calls.append(key) or object(),
+    )
+    monkeypatch.setattr(app_module, "_render_sidebar", lambda r: ("same-key", "agent_tools"))
+    monkeypatch.setattr(app_module, "_render_chat_tab", lambda *a, **kw: None)
+    monkeypatch.setattr(app_module, "_render_simulator_tab", lambda *a, **kw: None)
+    monkeypatch.setattr(app_module, "_render_evaluation_tab", lambda: None)
+
+    app_module.main()
+    assert lookup_calls == ["same-key"]
+
+    # When sidebar updates the key, main() refreshes retriever once more
+    lookup_calls.clear()
+    monkeypatch.setattr(app_module, "_render_sidebar", lambda r: ("updated-key", "agent_tools"))
+    app_module.main()
+    assert lookup_calls == ["same-key", "updated-key"]
 
 
 def test_waterfall_connectors_and_compliance_rules() -> None:

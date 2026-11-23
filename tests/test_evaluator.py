@@ -304,6 +304,62 @@ class TestEvaluator(unittest.TestCase):
             self.assertIn("<svg", svg_text)
             self.assertNotIn("\u2014", svg_text)
 
+    def test_poster_chart_contrast_and_malformed_summary_validation(self):
+        import re
+
+        valid_results = {
+            "summary_by_mode": {
+                "zero_shot": {
+                    "fact_coverage_regulasi_2025_2026": 0.31,
+                    "fact_coverage_legalitas": 0.53,
+                    "numerical_accuracy_pct": 20.0,
+                    "avg_latency_seconds": 0.9,
+                    "overall_score_pct": 34.7,
+                },
+                "rag_only": {
+                    "fact_coverage_regulasi_2025_2026": 0.82,
+                    "fact_coverage_legalitas": 0.86,
+                    "numerical_accuracy_pct": 40.0,
+                    "avg_latency_seconds": 1.4,
+                    "overall_score_pct": 69.3,
+                },
+                "agent_tools": {
+                    "fact_coverage_regulasi_2025_2026": 0.90,
+                    "fact_coverage_legalitas": 0.92,
+                    "numerical_accuracy_pct": 100.0,
+                    "avg_latency_seconds": 2.6,
+                    "overall_score_pct": 94.0,
+                },
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            valid_json = tmp_dir / "valid_eval.json"
+            valid_json.write_text(json.dumps(valid_results), encoding="utf-8")
+            out_dir = tmp_dir / "charts"
+            paths = generate_charts(results_path=valid_json, output_dir=out_dir)
+
+            tradeoff_svg = paths["tradeoff_svg"].read_text(encoding="utf-8")
+            match = re.search(
+                r'<text[^>]*style="([^"]*)"[^>]*>Ambang Baseline Zero-Shot',
+                tradeoff_svg,
+            )
+            self.assertIsNotNone(match, "Baseline reference label not found in SVG")
+            style_attr = match.group(1).lower()
+            self.assertIn("#b45309", style_attr)
+            self.assertNotIn("#d97706", style_attr)
+
+            for bad_payload in (
+                {"summary_by_mode": None},
+                {"summary_by_mode": []},
+                {"summary_by_mode": ["zero_shot", "rag_only", "agent_tools"]},
+                {"summary_by_mode": {"zero_shot": None, "rag_only": {}, "agent_tools": {}}},
+            ):
+                bad_json = tmp_dir / "bad_eval.json"
+                bad_json.write_text(json.dumps(bad_payload), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    generate_charts(results_path=bad_json, output_dir=out_dir)
+
 
 if __name__ == "__main__":
     unittest.main()
