@@ -1,0 +1,394 @@
+from pathlib import Path
+from typing import Any, List, Optional
+
+from langchain_core.callbacks import CallbackManagerForLLMRun
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+import pytest
+import requests
+
+import src.agent as agent_module
+from src.agent import (
+    AGENT_SYSTEM_PROMPT,
+    AgentChatResponse,
+    LabaGuardAgent,
+    ToolTrace,
+    build_umkm_tools,
+)
+from src.profit_engine import MarketplaceProfitInput, calculate_marketplace_profit
+from src.rag_engine import HybridRAGRetriever
+
+
+KB_DIR = Path("data/knowledge_base")
+
+
+class StubLLM:
+    """Minimal chat model stub recording received messages and returning configurable AIMessage."""
+
+    def __init__(self, reply: Any = "Simulasi jawaban LLM UMKM.") -> None:
+        self.reply = reply
+        self.calls: List[Any] = []
+
+    def invoke(self, messages: Any, **kwargs: Any) -> AIMessage:
+        self.calls.append(messages)
+        if isinstance(self.reply, AIMessage):
+            return self.reply
+        return AIMessage(content=self.reply)
+
+
+class StubAgentExecutor:
+    """Stub executor simulating LangChain create_agent dict output."""
+
+    def __init__(self, content: Any) -> None:
+        self.content = content
+        self.payloads: List[Any] = []
+
+    def invoke(self, payload: Any, **kwargs: Any) -> dict:
+        self.payloads.append(payload)
+        return {
+            "messages": [
+                HumanMessage(content="pertanyaan"),
+                AIMessage(content=self.content),
+            ]
+        }
+
+
+class ToolCallingStubChatModel(BaseChatModel):
+    """BaseChatModel stub that triggers a real tool call once before producing final text."""
+
+    tool_name: str = "search_umkm_regulations"
+    tool_args: dict = {"query": "PP 20 Tahun 2026 PPh Final UMKM"}
+    final_text: str = "Menurut PP 20 Tahun 2026, WPOP mendapat tarif PPh Final 0,5% permanen."
+    turn: int = 0
+
+    @property
+    def _llm_type(self) -> str:
+        return "tool-calling-stub"
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> "ToolCallingStubChatModel":
+        return self
+
+    def _generate(
+        self,
+        messages: List[BaseMessage],
+        stop: Optional[List[str]] = None,
+        run_manager: Optional[CallbackManagerForLLMRun] = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        self.turn += 1
+        if self.turn == 1:
+            msg = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": self.tool_name,
+                        "args": self.tool_args,
+                        "id": "call_umkm_1",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+        else:
+            msg = AIMessage(content=[{"type": "text", "text": self.final_text}])
+        return ChatResult(generations=[ChatGeneration(message=msg)])
+
+
+def _make_local_retriever() -> HybridRAGRetriever:
+    return HybridRAGRetriever(
+        kb_dir=KB_DIR,
+        prefer_faiss=False,
+    )
+
+
+def test_tools_calculate_profit_and_search_regulations():
+    retriever = _make_local_retriever()
+    trace_log: List[ToolTrace] = []
+    chunks_buf = []
+
+    tools = build_umkm_tools(
+        retriever=retriever,
+        trace_log=trace_log,
+        retrieved_store=chunks_buf,
+    )
+    tool_map = {t.name: t for t in tools}
+    assert set(tool_map.keys()) == {
+        "search_umkm_regulations",
+        "calculate_umkm_profit",
+        "web_search",
+        "open_url",
+    }
+
+    profit_output = tool_map["calculate_umkm_profit"].invoke(
+        {
+            "product_name": "Sambal Roa Kemasan",
+            "hpp_per_unit": 18_000,
+            "selling_price": 40_000,
+            "admin_pct": 8.0,
+            "promo_pct": 4.5,
+            "fixed_fee_per_order": 1_250,
+            "seller_voucher_rupiah": 0,
+            "apply_pph22_05_pct": True,
+            "target_margin_pct": 25.0,
+            "fixed_monthly_cost": 1_500_000,
+        }
+    )
+    assert "15,550" in profit_output
+    assert "Sambal Roa Kemasan" in profit_output
+    assert len(trace_log) == 1
+    assert trace_log[0].tool_name == "calculate_umkm_profit"
+    assert trace_log[0].args["product_name"] == "Sambal Roa Kemasan"
+
+    err_output = tool_map["calculate_umkm_profit"].invoke(
+        {
+            "product_name": "Produk Invalid",
+            "hpp_per_unit": 10_000,
+            "selling_price": 15_000,
+            "seller_voucher_rupiah": 15_000,
+        }
+    )
+    assert "CALCULATION_ERROR" in err_output
+    assert len(trace_log) == 2
+
+    reg_output = tool_map["search_umkm_regulations"].invoke(
+        {"query": "tarif PPh final PP 20 Tahun 2026 dan PMK 37 Tahun 2025"}
+    )
+    assert "04_pajak_umkm_pp20_2026_pmk37_2025.md" in reg_output
+    assert len(chunks_buf) == 3
+    assert trace_log[-1].tool_name == "search_umkm_regulations"
+
+    # Calling the same query again must not duplicate chunk_ids in retrieved_store
+    tool_map["search_umkm_regulations"].invoke(
+        {"query": "tarif PPh final PP 20 Tahun 2026 dan PMK 37 Tahun 2025"}
+    )
+    chunk_ids = [c.chunk_id for c in chunks_buf]
+    assert len(chunk_ids) == len(set(chunk_ids))
+
+
+def test_review_focus_web_search_failure_returns_safe_message(monkeypatch: pytest.MonkeyPatch):
+    retriever = _make_local_retriever()
+    trace_log: List[ToolTrace] = []
+
+    class FailingDDGS:
+        def text(self, query: str, max_results: int = 5):
+            raise ConnectionError("DNS resolution failed")
+
+    monkeypatch.setattr(agent_module, "DDGS", FailingDDGS)
+
+    def failing_requests_get(*args: Any, **kwargs: Any):
+        raise requests.Timeout("Request timed out after 15s")
+
+    monkeypatch.setattr(agent_module.requests, "get", failing_requests_get)
+
+    tools = build_umkm_tools(retriever=retriever, trace_log=trace_log)
+    tool_map = {t.name: t for t in tools}
+
+    search_out = tool_map["web_search"].invoke({"query": "aturan pajak UMKM 2026"})
+    assert "SEARCH_FAILED" in search_out
+    assert "DNS resolution failed" in search_out
+    assert trace_log[-1].tool_name == "web_search"
+
+    url_out = tool_map["open_url"].invoke({"url": "https://pajak.go.id/contoh"})
+    assert "OPEN_URL_FAILED" in url_out
+    assert trace_log[-1].tool_name == "open_url"
+
+    # Also check empty web search result and empty extracted HTML via injected functions
+    empty_tools = build_umkm_tools(
+        retriever=retriever,
+        trace_log=trace_log,
+        web_search_fn=lambda q: "   ",
+        open_url_fn=lambda u: "",
+    )
+    empty_map = {t.name: t for t in empty_tools}
+    assert "SEARCH_FAILED" in empty_map["web_search"].invoke({"query": "kosong"})
+    assert "OPEN_URL_FAILED" in empty_map["open_url"].invoke({"url": "https://example.com"})
+
+
+def test_agent_modes_and_financial_analysis():
+    retriever = _make_local_retriever()
+    stub_llm = StubLLM(reply=[{"type": "text", "text": "Analisis UMKM terverifikasi."}])
+    stub_executor = StubAgentExecutor(
+        content=[
+            {"type": "text", "text": "Berdasarkan regulasi terbaru:"},
+            {"type": "text", "text": "PPh Final 0,5% berlaku permanen bagi WPOP."},
+        ]
+    )
+
+    agent = LabaGuardAgent(
+        retriever=retriever,
+        llm=stub_llm,
+        agent_executor=stub_executor,
+    )
+
+    history = [
+        {"role": "user", "content": "Saya punya usaha keripik."},
+        {"role": "assistant", "content": "Baik, ada yang bisa saya bantu?"},
+    ]
+
+    agent_resp = agent.ask(
+        "Bagaimana aturan PPh Final UMKM 2026?",
+        chat_history=history,
+        mode="agent_tools",
+    )
+    assert isinstance(agent_resp, AgentChatResponse)
+    assert agent_resp.mode == "agent_tools"
+    assert "PPh Final 0,5% berlaku permanen bagi WPOP." in agent_resp.answer
+    assert agent_resp.error is None
+    assert agent_resp.latency_seconds >= 0.0
+    assert len(stub_executor.payloads) == 1
+    assert len(stub_executor.payloads[0]["messages"]) == 3
+
+    rag_resp = agent.ask(
+        "Bagaimana aturan PPh Pasal 22 marketplace PMK 37 Tahun 2025?",
+        chat_history=history,
+        mode="rag_only",
+        top_k=3,
+    )
+    assert rag_resp.mode == "rag_only"
+    assert len(rag_resp.retrieved_chunks) == 3
+    assert len(rag_resp.citations) > 0
+    assert "04_pajak_umkm_pp20_2026_pmk37_2025.md" in " ".join(rag_resp.citations)
+    assert rag_resp.answer == "Analisis UMKM terverifikasi."
+    assert rag_resp.error is None
+
+    zero_resp = agent.ask(
+        "Apa tips menaikkan repeat order?",
+        chat_history=history,
+        mode="zero_shot",
+    )
+    assert zero_resp.mode == "zero_shot"
+    assert zero_resp.retrieved_chunks == []
+    assert zero_resp.tool_traces == []
+    assert zero_resp.citations == []
+    assert zero_resp.answer == "Analisis UMKM terverifikasi."
+    assert zero_resp.error is None
+
+    calc = calculate_marketplace_profit(
+        MarketplaceProfitInput(
+            product_name="Sambal Roa Kemasan",
+            hpp_per_unit=18_000,
+            selling_price=40_000,
+            admin_pct=8.0,
+            promo_pct=4.5,
+            fixed_fee_per_order=1_250,
+            apply_pph22_05_pct=True,
+            target_margin_pct=25.0,
+            fixed_monthly_cost=1_500_000,
+        )
+    )
+    fin_resp = agent.analyze_profit(calc)
+    assert fin_resp.mode == "financial_analysis"
+    assert fin_resp.answer == "Analisis UMKM terverifikasi."
+    assert fin_resp.error is None
+    last_call_text = "\n".join(str(m.content) for m in stub_llm.calls[-1])
+    assert "Sambal Roa Kemasan" in last_call_text
+    assert "15,550.00" in last_call_text
+
+
+def test_real_create_agent_loop_populates_traces_chunks_and_citations():
+    retriever = _make_local_retriever()
+    tool_llm = ToolCallingStubChatModel()
+    agent = LabaGuardAgent(
+        retriever=retriever,
+        llm=tool_llm,
+        web_search_fn=lambda q: "[1] Info Pajak\nURL: https://pajak.go.id/info\nRingkasan: PP 20/2026",
+    )
+
+    resp = agent.ask("Jelaskan PPh Final PP 20 Tahun 2026 untuk WPOP.", mode="agent_tools")
+    assert resp.mode == "agent_tools"
+    assert resp.error is None
+    assert "WPOP" in resp.answer
+    assert len(resp.tool_traces) == 1
+    assert resp.tool_traces[0].tool_name == "search_umkm_regulations"
+    assert len(resp.retrieved_chunks) == 3
+    assert any("04_pajak_umkm_pp20_2026_pmk37_2025.md" in c for c in resp.citations)
+
+
+def test_missing_api_key_returns_safe_error_response(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    retriever = _make_local_retriever()
+    agent = LabaGuardAgent(retriever=retriever, api_key=None)
+
+    for mode in ("agent_tools", "rag_only", "zero_shot"):
+        resp = agent.ask("Bagaimana cara mengurus NIB OSS?", mode=mode)
+        assert isinstance(resp, AgentChatResponse)
+        assert resp.error is not None
+        assert "GEMINI_API_KEY" in resp.error
+        assert resp.answer
+
+    calc = calculate_marketplace_profit(
+        MarketplaceProfitInput(
+            product_name="Keripik Pisang",
+            hpp_per_unit=10_000,
+            selling_price=20_000,
+        )
+    )
+    fin_resp = agent.analyze_profit(calc)
+    assert isinstance(fin_resp, AgentChatResponse)
+    assert fin_resp.mode == "financial_analysis"
+    assert fin_resp.error is not None
+    assert "GEMINI_API_KEY" in fin_resp.error
+    assert fin_resp.answer
+
+
+def test_system_prompt_constraints_and_no_em_dash():
+    assert "calculate_umkm_profit" in AGENT_SYSTEM_PROMPT
+    assert "search_umkm_regulations" in AGENT_SYSTEM_PROMPT
+    assert "\u2014" not in AGENT_SYSTEM_PROMPT
+    assert "\u2014" not in Path("src/agent.py").read_text(encoding="utf-8")
+
+
+def test_web_search_ddgs_open_url_truncation_and_url_citations(monkeypatch: pytest.MonkeyPatch):
+    retriever = _make_local_retriever()
+    trace_log: List[ToolTrace] = []
+
+    class SuccessDDGS:
+        def text(self, query: str, max_results: int = 5):
+            return [
+                {
+                    "title": "PMK 37 Tahun 2025 DJP",
+                    "href": "https://pajak.go.id/pmk-37-2025",
+                    "body": "Ketentuan PPh Pasal 22 marketplace 0,5 persen.",
+                }
+            ]
+
+    class FakeResponse:
+        text = "<html><body><p>Artikel pajak</p></body></html>"
+
+        def raise_for_status(self) -> None:
+            return None
+
+    long_article = "A" * 25_000
+    monkeypatch.setattr(agent_module, "DDGS", SuccessDDGS)
+    monkeypatch.setattr(agent_module.requests, "get", lambda *a, **kw: FakeResponse())
+    monkeypatch.setattr(agent_module.trafilatura, "extract", lambda html: long_article)
+
+    tools = build_umkm_tools(retriever=retriever, trace_log=trace_log)
+    tool_map = {t.name: t for t in tools}
+
+    search_out = tool_map["web_search"].invoke({"query": "PMK 37 2025"})
+    assert "https://pajak.go.id/pmk-37-2025" in search_out
+    assert "PMK 37 Tahun 2025 DJP" in search_out
+
+    url_out = tool_map["open_url"].invoke({"url": "https://pajak.go.id/pmk-37-2025"})
+    assert len(url_out) == 20_000
+
+    # Verify URL citations are extracted in agent_tools loop when open_url runs
+    web_tool_llm = ToolCallingStubChatModel(
+        tool_name="open_url",
+        tool_args={"url": "https://pajak.go.id/pmk-37-2025"},
+        final_text="Ringkasan resmi dari pajak.go.id.",
+    )
+    agent = LabaGuardAgent(retriever=retriever, llm=web_tool_llm)
+    resp = agent.ask("Cek tautan pajak.go.id", mode="agent_tools")
+    assert resp.error is None
+    assert "https://pajak.go.id/pmk-37-2025" in resp.citations
+
+
+def test_default_llm_initialization_uses_gemini_3_1_flash_lite(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    retriever = _make_local_retriever()
+    agent = LabaGuardAgent(retriever=retriever, api_key="dummy-offline-test-key")
+    assert agent.llm is not None
+    assert agent.model_name == "gemini-3.1-flash-lite"
+    assert getattr(agent.llm, "model", None) == "gemini-3.1-flash-lite"
