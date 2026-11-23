@@ -88,10 +88,14 @@ def test_tab2_simulator_calculation_and_invalid_deduction_error(
 
     tab2 = at.tabs[1]
     assert len(tab2.selectbox) >= 1
+    assert len(tab2.dataframe) == 0
     tab2_text = _collect_tab_text(tab2)
     assert "PROFIT_AMAN" in tab2_text
     assert "Harga Minimal Anti-Rugi" in tab2_text
     assert '<div class="status-banner-main">Laba Bersih: <span class="mono-num">' in tab2_text
+    assert '<table class="breakdown-table">' in tab2_text
+    assert "Net Payout ke Penjual" in tab2_text
+    assert "Laba Bersih per Unit" in tab2_text
 
     # Test switching channel preset updates fees cleanly
     tab2.selectbox[0].select("Langsung / WhatsApp")
@@ -387,11 +391,20 @@ def test_waterfall_connectors_and_compliance_rules() -> None:
     app_src = (ROOT_DIR / "app.py").read_text(encoding="utf-8")
     req_src = (ROOT_DIR / "requirements.txt").read_text(encoding="utf-8")
     test_src = Path(__file__).read_text(encoding="utf-8")
+    theme_cfg_path = ROOT_DIR / ".streamlit" / "config.toml"
+    assert theme_cfg_path.exists(), "Missing .streamlit/config.toml forcing light theme"
+    theme_cfg = theme_cfg_path.read_text(encoding="utf-8")
 
     assert "\u2014" not in app_src
     assert "\u2014" not in req_src
     assert "\u2014" not in test_src
+    assert "\u2014" not in theme_cfg
     assert "SAPA-UMKM" not in app_src
+    assert 'base = "light"' in theme_cfg
+    assert 'primaryColor = "#0F5132"' in theme_cfg
+    assert 'backgroundColor = "#FBF9F5"' in theme_cfg
+    assert 'secondaryBackgroundColor = "#FFFFFF"' in theme_cfg
+    assert 'textColor = "#14221F"' in theme_cfg
 
     expected_packages = [
         "google-genai",

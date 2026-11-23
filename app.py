@@ -401,6 +401,17 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {
     background-color: var(--bg-canvas) !important;
     border-bottom: 1px solid var(--border-subtle);
 }
+[data-testid="stHeader"] button,
+[data-testid="stHeader"] svg,
+[data-testid="stHeader"] [data-testid="stIconMaterial"],
+[data-testid="stExpandSidebarButton"],
+[data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"],
+[data-testid="collapsedControl"] button,
+[data-testid="collapsedControl"] svg {
+    color: var(--text-primary) !important;
+}
 
 [data-testid="stSidebar"] {
     background-color: var(--bg-sidebar) !important;
@@ -528,6 +539,47 @@ summary:focus-visible,
     border-color: var(--border-control) !important;
     border-radius: 6px !important;
 }
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stNumberInput"] input::placeholder,
+[data-testid="stChatInput"] textarea::placeholder {
+    color: var(--text-secondary) !important;
+    opacity: 1 !important;
+}
+[data-testid="stChatInput"] > div,
+[data-testid="stNumberInput"] > div > div,
+[data-testid="stNumberInput"] button {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-control) !important;
+}
+[data-testid="stChatInputSubmitButton"] {
+    color: var(--accent-primary) !important;
+}
+[data-baseweb="select"] svg,
+[data-baseweb="select"] span,
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+[role="listbox"],
+[role="option"] {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+}
+[data-testid="stFileUploaderDropzone"] {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border: 1px dashed var(--border-control) !important;
+    border-radius: 8px !important;
+}
+[data-testid="stFileUploaderDropzone"] span,
+[data-testid="stFileUploaderDropzone"] div,
+[data-testid="stFileUploaderDropzone"] small {
+    color: var(--text-primary) !important;
+}
+[data-testid="stCheckbox"] label p {
+    white-space: normal !important;
+    line-height: 1.45 !important;
+    color: var(--text-primary) !important;
+}
 
 [data-testid="stCaptionContainer"] p,
 .caption-muted {
@@ -646,8 +698,43 @@ summary:focus-visible,
     color: var(--text-primary) !important;
 }
 [data-testid="stAlert"] p,
-[data-testid="stAlert"] li {
+[data-testid="stAlert"] li,
+[data-testid="stAlert"] span:not([data-testid="stIconMaterial"]) {
     color: var(--text-primary) !important;
+}
+
+.breakdown-table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    margin: 0.65rem 0 0.9rem 0;
+    font-size: 0.9rem;
+}
+.breakdown-table th,
+.breakdown-table td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    vertical-align: top;
+}
+.breakdown-table th {
+    background-color: var(--bg-muted);
+    font-weight: 600;
+    text-align: left;
+}
+.breakdown-table th.num-col,
+.breakdown-table td.num-col {
+    text-align: right;
+    white-space: nowrap;
+}
+.breakdown-table tr.row-highlight td {
+    font-weight: 700;
+    background-color: #F7F4EC;
+}
+.breakdown-table tr:last-child td {
+    border-bottom: none;
 }
 
 .citation-box {
@@ -709,6 +796,13 @@ summary:focus-visible,
     }
     .metric-card-val {
         font-size: 1.12rem;
+    }
+    .breakdown-table {
+        font-size: 0.85rem;
+    }
+    .breakdown-table th,
+    .breakdown-table td {
+        padding: 0.5rem 0.55rem;
     }
     [data-testid="stHorizontalBlock"] {
         flex-direction: column !important;
@@ -1143,39 +1237,36 @@ def _render_simulator_tab(
             key="sim_selling_price",
         )
 
-        fee_c1, fee_c2 = st.columns(2)
-        with fee_c1:
-            admin_pct = st.number_input(
-                "Biaya Admin Kanal (%)",
-                min_value=0.0,
-                step=0.5,
-                format="%.2f",
-                key="sim_admin_pct",
-            )
-            fixed_fee = st.number_input(
-                "Biaya Tetap per Order (Rp)",
-                min_value=0.0,
-                step=250.0,
-                key="sim_fixed_fee",
-            )
-        with fee_c2:
-            promo_pct = st.number_input(
-                "Biaya Promo / Gratis Ongkir (%)",
-                min_value=0.0,
-                step=0.5,
-                format="%.2f",
-                key="sim_promo_pct",
-            )
-            voucher_rp = st.number_input(
-                "Voucher Penjual per Order (Rp)",
-                min_value=0.0,
-                step=500.0,
-                key="sim_voucher",
-            )
+        admin_pct = st.number_input(
+            "Biaya Admin Kanal (%)",
+            min_value=0.0,
+            step=0.5,
+            format="%.2f",
+            key="sim_admin_pct",
+        )
+        promo_pct = st.number_input(
+            "Biaya Promo / Gratis Ongkir (%)",
+            min_value=0.0,
+            step=0.5,
+            format="%.2f",
+            key="sim_promo_pct",
+        )
+        fixed_fee = st.number_input(
+            "Biaya Tetap per Order (Rp)",
+            min_value=0.0,
+            step=250.0,
+            key="sim_fixed_fee",
+        )
+        voucher_rp = st.number_input(
+            "Voucher Penjual per Order (Rp)",
+            min_value=0.0,
+            step=500.0,
+            key="sim_voucher",
+        )
 
         st.markdown("**Ketentuan Pajak Marketplace (PMK Nomor 37 Tahun 2025)**")
         has_omzet_stmt = st.checkbox(
-            "Sudah menyampaikan surat pernyataan omzet <= Rp500 juta/tahun (WPOP bebas potong)",
+            "Surat pernyataan omzet <= Rp500 juta/tahun (WPOP bebas potong PMK 37/2025)",
             key="sim_omzet_stmt",
             on_change=_on_omzet_stmt_change,
         )
@@ -1196,22 +1287,19 @@ def _render_simulator_tab(
                 "dapat bebas dari potongan otomatis 0,5% ini setelah menyampaikan surat pernyataan omzet."
             )
 
-        tgt_c1, tgt_c2 = st.columns(2)
-        with tgt_c1:
-            target_margin_pct = st.number_input(
-                "Target Margin Bersih (%)",
-                min_value=0.0,
-                step=1.0,
-                format="%.1f",
-                key="sim_target_margin",
-            )
-        with tgt_c2:
-            fixed_monthly_cost = st.number_input(
-                "Biaya Tetap Bulanan (Rp)",
-                min_value=0.0,
-                step=100000.0,
-                key="sim_fixed_monthly",
-            )
+        target_margin_pct = st.number_input(
+            "Target Margin Bersih (%)",
+            min_value=0.0,
+            step=1.0,
+            format="%.1f",
+            key="sim_target_margin",
+        )
+        fixed_monthly_cost = st.number_input(
+            "Biaya Tetap Bulanan (Rp)",
+            min_value=0.0,
+            step=100000.0,
+            key="sim_fixed_monthly",
+        )
 
     with col_output:
         st.markdown("#### 2. Hasil Simulasi & Zona Margin")
@@ -1306,19 +1394,30 @@ def _render_simulator_tab(
         for warning_msg in res.warnings:
             st.warning(warning_msg)
 
-        breakdown_df = pd.DataFrame(
-            [
-                {"Komponen": "Harga Jual Tampil", "Nominal": format_idr(res.selling_price)},
-                {"Komponen": "Voucher Penjual", "Nominal": format_idr(-float(voucher_rp))},
-                {"Komponen": "Harga Efektif", "Nominal": format_idr(res.effective_price)},
-                {"Komponen": "Potongan Marketplace (Admin + Promo + Tetap)", "Nominal": format_idr(-res.marketplace_fee)},
-                {"Komponen": "PPh Pasal 22 (0,5% PMK 37/2025)", "Nominal": format_idr(-res.pph22_tax)},
-                {"Komponen": "Net Payout ke Penjual", "Nominal": format_idr(res.net_payout)},
-                {"Komponen": "HPP per Unit", "Nominal": format_idr(-res.hpp_per_unit)},
-                {"Komponen": "Laba Bersih per Unit", "Nominal": format_idr(res.net_profit)},
-            ]
+        breakdown_rows = [
+            ("Harga Jual Tampil", format_idr(res.selling_price), False),
+            ("Voucher Penjual", format_idr(-float(voucher_rp)), False),
+            ("Harga Efektif", format_idr(res.effective_price), False),
+            ("Potongan Marketplace (Admin + Promo + Tetap)", format_idr(-res.marketplace_fee), False),
+            ("PPh Pasal 22 (0,5% PMK 37/2025)", format_idr(-res.pph22_tax), False),
+            ("Net Payout ke Penjual", format_idr(res.net_payout), True),
+            ("HPP per Unit", format_idr(-res.hpp_per_unit), False),
+            ("Laba Bersih per Unit", format_idr(res.net_profit), True),
+        ]
+        table_rows_html = "".join(
+            f'<tr class="{"row-highlight" if is_hi else ""}">'
+            f"<td>{html.escape(comp)}</td>"
+            f'<td class="num-col mono-num">{html.escape(val)}</td>'
+            f"</tr>"
+            for comp, val, is_hi in breakdown_rows
         )
-        st.dataframe(breakdown_df, width="stretch", hide_index=True)
+        breakdown_html = (
+            '<table class="breakdown-table">'
+            "<thead><tr><th>Komponen</th><th class=\"num-col\">Nominal</th></tr></thead>"
+            f"<tbody>{table_rows_html}</tbody>"
+            "</table>"
+        )
+        st.markdown(breakdown_html, unsafe_allow_html=True)
 
         fig = build_waterfall_figure(res, seller_voucher_rupiah=float(voucher_rp))
         st.pyplot(
