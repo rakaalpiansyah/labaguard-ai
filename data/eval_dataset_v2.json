@@ -1,0 +1,412 @@
+[
+  {
+    "id": "V2_01",
+    "category": "REGULASI_2025_2026",
+    "question": "Berapa tarif PPh Pasal 22 yang dipungut marketplace menurut PMK Nomor 37 Tahun 2025 dan apa dasar pengenaannya?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["0,5%", "Pasal 22", "PMK", "37 Tahun 2025", "peredaran bruto"],
+    "reference_answer": "Berdasarkan PMK Nomor 37 Tahun 2025, marketplace ditunjuk sebagai pemungut PPh Pasal 22 sebesar 0,5% dari peredaran bruto atau nilai invoice penjualan (di luar PPN dan PPnBM)."
+  },
+  {
+    "id": "V2_02",
+    "category": "REGULASI_2025_2026",
+    "question": "Apa syarat agar pedagang Orang Pribadi di marketplace dibebaskan dari pemotongan PPh Pasal 22 sebesar 0,5% sesuai PMK 37/2025?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["500 juta", "surat pernyataan", "Orang Pribadi", "marketplace"],
+    "reference_answer": "Pedagang Orang Pribadi dengan total omzet gabungan tidak melebihi Rp500 juta per tahun pajak dibebaskan dari pemotongan PPh Pasal 22 0,5% apabila menyampaikan surat pernyataan status omzet melalui marketplace atau kanal resmi DJP (pajak.go.id)."
+  },
+  {
+    "id": "V2_03",
+    "category": "REGULASI_2025_2026",
+    "question": "Di kanal mana pedagang UMKM menyampaikan surat pernyataan status omzet di bawah Rp500 juta agar tidak dipotong PPh Pasal 22 oleh marketplace?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["surat pernyataan", "marketplace", "pajak.go.id", "0,5%"],
+    "reference_answer": "Surat pernyataan status omzet disampaikan melalui fitur administrasi di marketplace atau kanal resmi Direktorat Jenderal Pajak (pajak.go.id). Jika tidak disampaikan, marketplace wajib memungut PPh Pasal 22 sebesar 0,5%."
+  },
+  {
+    "id": "V2_04",
+    "category": "REGULASI_2025_2026",
+    "question": "Kapan Peraturan Pemerintah Nomor 20 Tahun 2026 mulai berlaku dan peraturan apa yang diubahnya?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["22 April 2026", "PP", "20 Tahun 2026", "PP Nomor 55 Tahun 2022"],
+    "reference_answer": "PP Nomor 20 Tahun 2026 mulai berlaku efektif pada tanggal 22 April 2026 sebagai perubahan atas PP Nomor 55 Tahun 2022."
+  },
+  {
+    "id": "V2_05",
+    "category": "REGULASI_2025_2026",
+    "question": "Bagaimana aturan jangka waktu pemanfaatan tarif PPh Final 0,5% bagi Wajib Pajak Orang Pribadi dan PT Perorangan menurut PP Nomor 20 Tahun 2026?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["tanpa batas waktu", "permanen", "PT Perorangan", "4,8 miliar"],
+    "reference_answer": "Menurut PP Nomor 20 Tahun 2026, Wajib Pajak Orang Pribadi dan PT Perorangan berhak atas tarif PPh Final UMKM 0,5% tanpa batas waktu (permanen) selama omzet tahunan tidak melebihi Rp4,8 miliar."
+  },
+  {
+    "id": "V2_06",
+    "category": "REGULASI_2025_2026",
+    "question": "Apakah CV dan PT biasa (non-perorangan) yang baru berdiri pada 2026 masih boleh memakai tarif PPh Final UMKM 0,5%?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["tidak", "pembukuan", "Pasal 17", "Pasal 31E"],
+    "reference_answer": "Tidak boleh. Berdasarkan PP Nomor 20 Tahun 2026, PT biasa (non-perorangan), CV, Firma, dan BUMDes baru tidak lagi berhak atas skema PPh Final 0,5% dan wajib pembukuan dengan tarif PPh umum (Pasal 17 atau fasilitas Pasal 31E UU PPh)."
+  },
+  {
+    "id": "V2_07",
+    "category": "REGULASI_2025_2026",
+    "question": "Bagaimana ketentuan pajak bagi CV atau PT biasa lama yang sudah memakai skema PPh Final 0,5% sebelum PP 20 Tahun 2026 berlaku?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["sisa masa transisi", "pembukuan", "tarif umum"],
+    "reference_answer": "Entitas badan lama yang telah terdaftar sebelum PP 20 Tahun 2026 berlaku hanya diperbolehkan menyelesaikan sisa masa transisinya sebelum wajib beralih ke tarif PPh umum dengan pembukuan."
+  },
+  {
+    "id": "V2_08",
+    "category": "REGULASI_2025_2026",
+    "question": "Berapa batas waktu maksimal pemanfaatan tarif PPh Final 0,5% bagi badan usaha berbentuk Koperasi dalam PP 20 Tahun 2026?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["Koperasi", "4", "tahun pajak"],
+    "reference_answer": "Berdasarkan PP Nomor 20 Tahun 2026, badan usaha berbentuk Koperasi dapat memanfaatkan skema PPh Final 0,5% paling lama 4 (empat) tahun pajak."
+  },
+  {
+    "id": "V2_09",
+    "category": "REGULASI_2025_2026",
+    "question": "Kategori produk apa saja yang dicakup dalam perluasan penegakan kewajiban sertifikasi halal pada periode 2025 hingga 2026?",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["2025", "2026", "obat", "kosmetik", "barang gunaan"],
+    "reference_answer": "Setelah tahap awal makanan, minuman, dan hasil sembelihan pada Oktober 2024, perluasan penegakan kewajiban sertifikasi halal tahun 2025 hingga 2026 mencakup produk terkait seperti obat, kosmetik, dan barang gunaan."
+  },
+  {
+    "id": "V2_10",
+    "category": "REGULASI_2025_2026",
+    "question": "Apakah pelaku UMK dengan produk tidak berisiko tetap dapat mengakses Sertifikasi Halal Gratis (SEHATI) pada 2025-2026 dan melalui siapa verifikasinya?",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["SEHATI", "Self-Declare", "P3H", "LP3H", "ptsp.halal.go.id"],
+    "reference_answer": "Ya, UMK tidak berisiko tetap dapat mengakses program Sertifikasi Halal Gratis (SEHATI) jalur Self-Declare lewat Pendamping PPH (P3H) dan LP3H melalui portal ptsp.halal.go.id."
+  },
+  {
+    "id": "V2_11",
+    "category": "LEGALITAS_UMKM",
+    "question": "Apa saja dokumen dan data persyaratan utama untuk mendaftarkan NIB perseorangan di portal OSS RBA?",
+    "expected_source": "01_panduan_nib_oss.md",
+    "required_keywords": ["NIK", "email", "modal", "KBLI"],
+    "reference_answer": "Pelaku usaha perorangan perlu menyiapkan NIK e-KTP yang valid di Dukcapil, NPWP pribadi jika ada, email aktif, nomor telepon/WhatsApp, rincian data usaha serta modal, dan kode KBLI 5 digit."
+  },
+  {
+    "id": "V2_12",
+    "category": "LEGALITAS_UMKM",
+    "question": "Berapa batasan modal usaha dan omzet tahunan untuk kategori Usaha Mikro dan Usaha Kecil menurut PP Nomor 7 Tahun 2021?",
+    "expected_source": "01_panduan_nib_oss.md",
+    "required_keywords": ["1 miliar", "2 miliar", "5 miliar", "15 miliar"],
+    "reference_answer": "Usaha Mikro memiliki modal maksimal Rp1 miliar (di luar tanah dan bangunan) atau omzet tahunan maksimal Rp2 miliar, sedangkan Usaha Kecil bermodal di atas Rp1 miliar hingga Rp5 miliar atau omzet di atas Rp2 miliar hingga Rp15 miliar."
+  },
+  {
+    "id": "V2_13",
+    "category": "LEGALITAS_UMKM",
+    "question": "Apa saja fungsi ganda NIB bagi pelaku usaha mikro dan kecil dengan kategori risiko rendah?",
+    "expected_source": "01_panduan_nib_oss.md",
+    "required_keywords": ["TDP", "API", "kepabeanan", "legalitas operasional"],
+    "reference_answer": "Selain sebagai identitas usaha tunggal, NIB berfungsi sebagai Tanda Daftar Perusahaan (TDP), Angka Pengenal Impor (API), hak akses kepabeanan, serta legalitas operasional dan izin edar tunggal bagi UMK risiko rendah."
+  },
+  {
+    "id": "V2_14",
+    "category": "LEGALITAS_UMKM",
+    "question": "Apa syarat bahan baku dan proses produksi agar produk UMK layak mengajukan sertifikasi halal jalur Self-Declare?",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["NIB", "bersertifikat halal", "positive list", "sederhana"],
+    "reference_answer": "Pelaku UMK wajib memiliki NIB, menggunakan bahan baku yang sudah bersertifikat halal atau termasuk positive list, menjalankan proses produksi sederhana dan higienis, serta daging sembelihan wajib berasal dari RPH/RPU halal bersertifikat."
+  },
+  {
+    "id": "V2_15",
+    "category": "LEGALITAS_UMKM",
+    "question": "Sebutkan dokumen administratif dan teknis yang harus disiapkan UMK saat mengajukan sertifikasi halal BPJPH!",
+    "expected_source": "02_sertifikasi_halal_bpjph.md",
+    "required_keywords": ["NIB", "KTP", "SJPH", "Penyelia Halal"],
+    "reference_answer": "Dokumen yang disiapkan meliputi NIB, salinan e-KTP, formulir Manual SJPH sederhana, daftar nama produk dan komposisi bahan beserta bukti sertifikat halalnya, foto dan denah produksi, serta surat penunjukan Penyelia Halal internal."
+  },
+  {
+    "id": "V2_16",
+    "category": "LEGALITAS_UMKM",
+    "question": "Kriteria jenis pangan dan daya tahan seperti apa yang diperbolehkan menggunakan izin edar SPP-IRT?",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["rumah tangga", "7 hari", "suhu ruang", "pangan kering"],
+    "reference_answer": "SPP-IRT diperuntukkan bagi pangan produksi rumah tangga berupa pangan kering dengan masa simpan lebih dari 7 hari pada suhu ruang normal, seperti keripik, kue kering, abon, dan kopi bubuk."
+  },
+  {
+    "id": "V2_17",
+    "category": "LEGALITAS_UMKM",
+    "question": "Mengapa produk frozen food, susu UHT, dan makanan kaleng tidak boleh memakai SPP-IRT dan izin apa yang wajib diurus?",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["BPOM MD", "frozen food", "pasteurisasi", "kaleng"],
+    "reference_answer": "Produk frozen food bersuhu minus, produk pasteurisasi atau sterilisasi komersial seperti susu UHT, pangan dingin di bawah 10 derajat Celsius, makanan kaleng, dan AMDK dilarang memakai SPP-IRT dan wajib mengurus izin edar BPOM MD/ML."
+  },
+  {
+    "id": "V2_18",
+    "category": "LEGALITAS_UMKM",
+    "question": "Informasi wajib apa saja yang harus tercantum pada rancangan label kemasan untuk permohonan SPP-IRT?",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["nama produk", "komposisi", "berat bersih", "kedaluwarsa"],
+    "reference_answer": "Label kemasan SPP-IRT wajib memuat nama produk, daftar komposisi bahan baku, berat bersih atau isi bersih, nama dan alamat lengkap produsen, tanggal dan kode kedaluwarsa, serta petunjuk penyimpanan."
+  },
+  {
+    "id": "V2_19",
+    "category": "LEGALITAS_UMKM",
+    "question": "Berapa lama masa berlaku izin edar SPP-IRT 15 digit dan sertifikat pelatihan apa yang menjadi syarat komitmennya?",
+    "expected_source": "03_izin_edar_spp_irt.md",
+    "required_keywords": ["5", "tahun", "PKP", "Dinas Kesehatan"],
+    "reference_answer": "Masa berlaku SPP-IRT adalah 5 (lima) tahun dan dapat diperpanjang, dengan syarat pemenuhan komitmen berupa Sertifikat Penyuluhan Keamanan Pangan (PKP) dari Dinas Kesehatan setempat dan pemenuhan standar CPPB-IRT."
+  },
+  {
+    "id": "V2_20",
+    "category": "LEGALITAS_UMKM",
+    "question": "Jika pedagang UMKM Orang Pribadi memiliki omzet tahunan Rp360 juta, berapa PPh Final yang harus dibayar dan kapan batas lapor SPT Tahunannya?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["Rp0", "500", "SPT Tahunan", "31 Maret"],
+    "reference_answer": "Karena omzet Rp360 juta masih di bawah batas Rp500 juta per tahun bagi Wajib Pajak Orang Pribadi, pajak PPh Final yang dibayar adalah Rp0 (bebas pajak), namun pelaku usaha tetap wajib lapor SPT Tahunan paling lambat tanggal 31 Maret melalui DJP Online."
+  },
+  {
+    "id": "V2_21",
+    "category": "SIMULASI_PROFIT",
+    "question": "Hitung laba bersih per unit, harga impas minimal, dan batas diskon aman untuk Keripik Pisang Cokelat 150g (HPP Rp12.000, harga jual Rp25.000, admin 8%, promo 4,5%, biaya tetap pesanan Rp1.250, tanpa voucher, bebas PPh 22 karena omzet di bawah Rp500 juta).",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["8.625", "15.142", "39,43%"],
+    "reference_answer": "Dengan harga efektif Rp25.000, potongan marketplace 12,5% + Rp1.250 = Rp4.375, dan bebas PPh 22, penerimaan bersihnya Rp20.625. Laba bersih per unit adalah Rp8.625,00, harga impas minimal Rp15.142,86, dan batas diskon aman maksimal 39,43%.",
+    "calc_input": {
+      "product_name": "Keripik Pisang Cokelat 150g",
+      "hpp_per_unit": 12000,
+      "selling_price": 25000,
+      "admin_pct": 8.0,
+      "promo_pct": 4.5,
+      "fixed_fee_per_order": 1250,
+      "seller_voucher_rupiah": 0,
+      "apply_pph22_05_pct": false,
+      "target_margin_pct": 30.0,
+      "fixed_monthly_cost": 1500000
+    },
+    "expected_metrics": {
+      "net_profit": 8625.0,
+      "min_breakeven_price": 15142.86,
+      "max_safe_discount_pct": 39.43
+    }
+  },
+  {
+    "id": "V2_22",
+    "category": "SIMULASI_PROFIT",
+    "question": "Simulasikan profit Sambal Roa Botol 200g dengan HPP Rp18.000, harga jual Rp35.000, admin 6,5%, promo 4%, fixed fee Rp1.000, tanpa voucher, dan dipotong PPh Pasal 22 sebesar 0,5% sesuai PMK 37/2025.",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["12.150", "21.348", "39"],
+    "reference_answer": "Total potongan variabel 11% (6,5% admin + 4% promo + 0,5% PPh 22) ditambah Rp1.000 menghasilkan penerimaan bersih Rp30.150. Laba bersih per unit adalah Rp12.150,00, harga impas minimal Rp21.348,31, dan batas diskon aman maksimal 39,0%.",
+    "calc_input": {
+      "product_name": "Sambal Roa Botol 200g",
+      "hpp_per_unit": 18000,
+      "selling_price": 35000,
+      "admin_pct": 6.5,
+      "promo_pct": 4.0,
+      "fixed_fee_per_order": 1000,
+      "seller_voucher_rupiah": 0,
+      "apply_pph22_05_pct": true,
+      "target_margin_pct": 35.0,
+      "fixed_monthly_cost": 2000000
+    },
+    "expected_metrics": {
+      "net_profit": 12150.0,
+      "min_breakeven_price": 21348.31,
+      "max_safe_discount_pct": 39.0
+    }
+  },
+  {
+    "id": "V2_23",
+    "category": "SIMULASI_PROFIT",
+    "question": "Hitung laba bersih, harga impas minimal, dan batas diskon tambahan aman untuk Hijab Voal Premium (HPP Rp28.000, harga jual Rp55.000, voucher penjual Rp5.000, admin 7,5%, promo 5%, fixed fee Rp1.250, kena PPh 22 0,5%).",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["14.250", "33.620", "29,78%"],
+    "reference_answer": "Harga efektif setelah voucher Rp5.000 adalah Rp50.000. Setelah potongan marketplace 12,5% + Rp1.250 dan PPh 22 0,5%, laba bersih per unit adalah Rp14.250,00, harga impas minimal Rp33.620,69, dan batas diskon tambahan aman 29,78%.",
+    "calc_input": {
+      "product_name": "Hijab Voal Premium",
+      "hpp_per_unit": 28000,
+      "selling_price": 55000,
+      "admin_pct": 7.5,
+      "promo_pct": 5.0,
+      "fixed_fee_per_order": 1250,
+      "seller_voucher_rupiah": 5000,
+      "apply_pph22_05_pct": true,
+      "target_margin_pct": 25.0,
+      "fixed_monthly_cost": 3000000
+    },
+    "expected_metrics": {
+      "net_profit": 14250.0,
+      "min_breakeven_price": 33620.69,
+      "max_safe_discount_pct": 29.78
+    }
+  },
+  {
+    "id": "V2_24",
+    "category": "SIMULASI_PROFIT",
+    "question": "Apakah penjualan Kopi Arabika Bubuk 250g masih untung jika HPP Rp35.000, harga jual Rp50.000, voucher toko Rp10.000, admin 9%, promo 6%, fixed fee Rp1.500, dan kena PPh 22 0,5%?",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["-2.700", "43.195", "0"],
+    "reference_answer": "Tidak untung (boncos). Harga efektif menjadi Rp40.000 sehingga setelah potongan 15,5% + Rp1.500, penerimaan bersih hanya Rp32.300. Laba bersih adalah -Rp2.700,00 per unit, harga impas minimal Rp43.195,27, dan batas diskon aman 0,0%.",
+    "calc_input": {
+      "product_name": "Kopi Arabika Bubuk 250g",
+      "hpp_per_unit": 35000,
+      "selling_price": 50000,
+      "admin_pct": 9.0,
+      "promo_pct": 6.0,
+      "fixed_fee_per_order": 1500,
+      "seller_voucher_rupiah": 10000,
+      "apply_pph22_05_pct": true,
+      "target_margin_pct": 20.0,
+      "fixed_monthly_cost": 2500000
+    },
+    "expected_metrics": {
+      "net_profit": -2700.0,
+      "min_breakeven_price": 43195.27,
+      "max_safe_discount_pct": 0.0
+    }
+  },
+  {
+    "id": "V2_25",
+    "category": "SIMULASI_PROFIT",
+    "question": "Berapa laba bersih, harga impas minimal, dan batas diskon aman untuk Basreng Pedas Daun Jeruk 200g (HPP Rp9.500, harga jual Rp20.000, voucher Rp2.000, admin 8%, promo 5,5%, fixed fee Rp1.250, bebas PPh 22)?",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["4.820", "12.427", "27,86%"],
+    "reference_answer": "Harga efektif Rp18.000 menghasilkan penerimaan bersih Rp14.320 setelah potongan 13,5% dan biaya tetap Rp1.250. Laba bersih per unit adalah Rp4.820,00, harga impas minimal Rp12.427,75, dan batas diskon aman maksimal 27,86%.",
+    "calc_input": {
+      "product_name": "Basreng Pedas Daun Jeruk 200g",
+      "hpp_per_unit": 9500,
+      "selling_price": 20000,
+      "admin_pct": 8.0,
+      "promo_pct": 5.5,
+      "fixed_fee_per_order": 1250,
+      "seller_voucher_rupiah": 2000,
+      "apply_pph22_05_pct": false,
+      "target_margin_pct": 25.0,
+      "fixed_monthly_cost": 1200000
+    },
+    "expected_metrics": {
+      "net_profit": 4820.0,
+      "min_breakeven_price": 12427.75,
+      "max_safe_discount_pct": 27.86
+    }
+  },
+  {
+    "id": "V2_26",
+    "category": "SIMULASI_PROFIT",
+    "question": "Hitung metrik profit marketplace untuk Madu Hutan Murni 500ml dengan HPP Rp55.000, harga jual Rp95.000, admin 7%, promo 3,5%, fixed fee Rp1.250, tanpa voucher, dan dikenai PPh 22 0,5%.",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["28.300", "63.202", "33,47%"],
+    "reference_answer": "Dengan total potongan variabel 11% dan biaya tetap Rp1.250, penerimaan bersih adalah Rp83.300. Laba bersih per unit mencapai Rp28.300,00, harga impas minimal Rp63.202,25, dan batas diskon aman maksimal 33,47%.",
+    "calc_input": {
+      "product_name": "Madu Hutan Murni 500ml",
+      "hpp_per_unit": 55000,
+      "selling_price": 95000,
+      "admin_pct": 7.0,
+      "promo_pct": 3.5,
+      "fixed_fee_per_order": 1250,
+      "seller_voucher_rupiah": 0,
+      "apply_pph22_05_pct": true,
+      "target_margin_pct": 30.0,
+      "fixed_monthly_cost": 3500000
+    },
+    "expected_metrics": {
+      "net_profit": 28300.0,
+      "min_breakeven_price": 63202.25,
+      "max_safe_discount_pct": 33.47
+    }
+  },
+  {
+    "id": "V2_27",
+    "category": "SIMULASI_PROFIT",
+    "question": "Simulasikan margin Kaos Polos Cotton Combed 30s (HPP Rp32.000, harga jual Rp48.000, voucher penjual Rp5.000, admin 8,5%, promo 5%, fixed fee Rp1.500, kena PPh 22 0,5%).",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["3.480", "38.953", "8,43%"],
+    "reference_answer": "Harga efektif Rp43.000 menghasilkan penerimaan bersih Rp35.480 setelah potongan 14% dan biaya tetap Rp1.500. Laba bersih per unit Rp3.480,00, harga impas minimal Rp38.953,49, dan batas diskon tambahan aman hanya 8,43%.",
+    "calc_input": {
+      "product_name": "Kaos Polos Cotton Combed 30s",
+      "hpp_per_unit": 32000,
+      "selling_price": 48000,
+      "admin_pct": 8.5,
+      "promo_pct": 5.0,
+      "fixed_fee_per_order": 1500,
+      "seller_voucher_rupiah": 5000,
+      "apply_pph22_05_pct": true,
+      "target_margin_pct": 20.0,
+      "fixed_monthly_cost": 4000000
+    },
+    "expected_metrics": {
+      "net_profit": 3480.0,
+      "min_breakeven_price": 38953.49,
+      "max_safe_discount_pct": 8.43
+    }
+  },
+  {
+    "id": "V2_28",
+    "category": "SIMULASI_PROFIT",
+    "question": "Hitung laba bersih, harga impas minimal, dan batas diskon aman Kue Kering Nastar Toples 500g jika HPP Rp45.000, harga jual Rp85.000, admin 6%, promo 4%, fixed fee Rp0, tanpa voucher, dan bebas PPh 22.",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["31.500", "50.000", "41,18%"],
+    "reference_answer": "Dengan total potongan 10% dan tanpa biaya tetap maupun PPh 22, penerimaan bersihnya Rp76.500. Laba bersih per toples Rp31.500,00, harga impas minimal Rp50.000,00, dan batas diskon aman maksimal 41,18%.",
+    "calc_input": {
+      "product_name": "Kue Kering Nastar Toples 500g",
+      "hpp_per_unit": 45000,
+      "selling_price": 85000,
+      "admin_pct": 6.0,
+      "promo_pct": 4.0,
+      "fixed_fee_per_order": 0,
+      "seller_voucher_rupiah": 0,
+      "apply_pph22_05_pct": false,
+      "target_margin_pct": 35.0,
+      "fixed_monthly_cost": 2500000
+    },
+    "expected_metrics": {
+      "net_profit": 31500.0,
+      "min_breakeven_price": 50000.0,
+      "max_safe_discount_pct": 41.18
+    }
+  },
+  {
+    "id": "V2_29",
+    "category": "SIMULASI_PROFIT",
+    "question": "Berapa laba bersih, harga impas minimal, dan batas diskon aman Skincare Serum Wajah Lokal 20ml (HPP Rp42.000, harga jual Rp89.000, voucher Rp8.000, admin 10%, promo 5%, fixed fee Rp1.250, kena PPh 22 0,5%)?",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["25.195", "51.183", "33,5%"],
+    "reference_answer": "Harga efektif Rp81.000 dengan total potongan variabel 15,5% dan fixed fee Rp1.250 menghasilkan penerimaan bersih Rp67.195. Laba bersih per unit Rp25.195,00, harga impas minimal Rp51.183,43, dan batas diskon aman 33,5%.",
+    "calc_input": {
+      "product_name": "Skincare Serum Wajah Lokal 20ml",
+      "hpp_per_unit": 42000,
+      "selling_price": 89000,
+      "admin_pct": 10.0,
+      "promo_pct": 5.0,
+      "fixed_fee_per_order": 1250,
+      "seller_voucher_rupiah": 8000,
+      "apply_pph22_05_pct": true,
+      "target_margin_pct": 30.0,
+      "fixed_monthly_cost": 5000000
+    },
+    "expected_metrics": {
+      "net_profit": 25195.0,
+      "min_breakeven_price": 51183.43,
+      "max_safe_discount_pct": 33.5
+    }
+  },
+  {
+    "id": "V2_30",
+    "category": "SIMULASI_PROFIT",
+    "question": "Evaluasi apakah Abon Sapi Kemasan 100g aman diberi diskon promo jika HPP Rp22.000, harga jual Rp30.000, voucher toko Rp3.000, admin 8%, promo 4%, fixed fee Rp1.250, dan bebas PPh 22.",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
+    "required_keywords": ["510", "26.420", "1,93%"],
+    "reference_answer": "Margin sangat tipis. Harga efektif Rp27.000 hanya menghasilkan penerimaan bersih Rp22.510 setelah potongan 12% + Rp1.250. Laba bersih tinggal Rp510,00, harga impas minimal Rp26.420,45, dan batas diskon tambahan aman hanya 1,93%.",
+    "calc_input": {
+      "product_name": "Abon Sapi Kemasan 100g",
+      "hpp_per_unit": 22000,
+      "selling_price": 30000,
+      "admin_pct": 8.0,
+      "promo_pct": 4.0,
+      "fixed_fee_per_order": 1250,
+      "seller_voucher_rupiah": 3000,
+      "apply_pph22_05_pct": false,
+      "target_margin_pct": 20.0,
+      "fixed_monthly_cost": 1800000
+    },
+    "expected_metrics": {
+      "net_profit": 510.0,
+      "min_breakeven_price": 26420.45,
+      "max_safe_discount_pct": 1.93
+    }
+  }
+]

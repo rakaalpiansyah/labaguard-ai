@@ -98,40 +98,40 @@
   {
     "id": "Q13",
     "category": "PAJAK_UMKM",
-    "question": "Berapa tarif PPh Final UMKM dan peraturan pemerintah mana yang mengatur skema tersebut saat ini?",
-    "expected_source": "04_pajak_dan_keuangan_umkm.md",
-    "required_keywords": ["0,5%", "PP 55", "2022", "omzet"],
-    "reference_answer": "Tarif PPh Final UMKM adalah 0,5% dari omzet bruto, diatur dalam Peraturan Pemerintah Nomor 55 Tahun 2022."
+    "question": "Berapa tarif PPh Final UMKM dan peraturan pemerintah mana yang mengatur skema tersebut pada tahun 2026?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["0,5%", "PP Nomor 20 Tahun 2026", "omzet"],
+    "reference_answer": "Tarif PPh Final UMKM adalah 0,5% dari peredaran bruto (omzet), diatur dalam Peraturan Pemerintah (PP) Nomor 20 Tahun 2026 sebagai perubahan atas PP Nomor 55 Tahun 2022."
   },
   {
     "id": "Q14",
     "category": "PAJAK_UMKM",
     "question": "Berapa batasan omzet bebas pajak (PTKP) per tahun bagi Wajib Pajak Orang Pribadi UMKM?",
-    "expected_source": "04_pajak_dan_keuangan_umkm.md",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
     "required_keywords": ["500 juta", "Rp500.000.000", "bebas pajak", "Orang Pribadi"],
     "reference_answer": "Wajib Pajak Orang Pribadi dengan peredaran bruto kumulatif sampai dengan Rp500.000.000 (lima ratus juta rupiah) dalam 1 tahun pajak tidak dikenakan pajak (bebas PPh)."
   },
   {
     "id": "Q15",
     "category": "PAJAK_UMKM",
-    "question": "Berapa batas waktu maksimal pemanfaatan tarif PPh Final 0,5% bagi UMKM perseorangan?",
-    "expected_source": "04_pajak_dan_keuangan_umkm.md",
-    "required_keywords": ["7 tahun", "pembukuan", "Orang Pribadi"],
-    "reference_answer": "Bagi Wajib Pajak Orang Pribadi, skema PPh Final 0,5% dapat dimanfaatkan paling lama 7 (tujuh) tahun pajak."
+    "question": "Bagaimana ketentuan jangka waktu pemanfaatan tarif PPh Final 0,5% bagi UMKM perseorangan dan PT Perorangan menurut PP Nomor 20 Tahun 2026?",
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["tanpa batas waktu", "permanen", "Orang Pribadi", "PT Perorangan"],
+    "reference_answer": "Berdasarkan PP Nomor 20 Tahun 2026, Wajib Pajak Orang Pribadi dan PT Perorangan berhak atas tarif PPh Final 0,5% tanpa batas waktu (permanen) selama omzet tahunan tidak melebihi Rp4,8 miliar."
   },
   {
     "id": "Q16",
     "category": "PAJAK_UMKM",
     "question": "Apakah pelaku UMKM yang omzetnya di bawah 500 juta rupiah tetap wajib lapor SPT Tahunan?",
-    "expected_source": "04_pajak_dan_keuangan_umkm.md",
-    "required_keywords": ["wajib", "SPT Tahunan", "31 Maret", "DJP Online"],
+    "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+    "required_keywords": ["wajib", "SPT Tahunan", "31 Maret", "DJP"],
     "reference_answer": "Tetap wajib. Pelaku usaha tetap wajib melaporkan SPT Tahunan PPh Orang Pribadi paling lambat tanggal 31 Maret setiap tahunnya melalui DJP Online."
   },
   {
     "id": "Q17",
     "category": "HPP_BEP",
     "question": "Sebutkan tiga unsur biaya pembentuk Total Biaya Produksi dalam perhitungan HPP per unit!",
-    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
     "required_keywords": ["bahan baku", "tenaga kerja", "overhead variabel"],
     "reference_answer": "Tiga komponennya adalah biaya bahan baku langsung, biaya tenaga kerja langsung, dan biaya overhead pabrik variabel (seperti kemasan dan bahan bakar/listrik)."
   },
@@ -139,15 +139,15 @@
     "id": "Q18",
     "category": "HPP_BEP",
     "question": "Bagaimana rumus menghitung Titik Impas atau Break-Even Point (BEP) dalam satuan unit?",
-    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
     "required_keywords": ["Biaya Tetap", "Margin Kontribusi", "Harga Jual", "HPP"],
-    "reference_answer": "BEP (Unit) = Total Biaya Tetap Bulanan / (Harga Jual per Unit - HPP per Unit) atau Biaya Tetap / Margin Kontribusi per Unit."
+    "reference_answer": "BEP (Unit) = Total Biaya Tetap Bulanan / Margin Kontribusi per Unit (Harga Jual per Unit dikurangi HPP per Unit pada penjualan langsung)."
   },
   {
     "id": "Q19",
     "category": "HPP_BEP",
     "question": "Apa akibatnya bagi kelangsungan usaha jika volume penjualan berada di bawah angka BEP unit?",
-    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
     "required_keywords": ["rugi", "kerugian", "operasional"],
     "reference_answer": "Usaha akan mengalami kerugian operasional karena pendapatan belum cukup untuk menutupi total biaya tetap bulanan."
   },
@@ -155,7 +155,7 @@
     "id": "Q20",
     "category": "HPP_BEP",
     "question": "Sebutkan strategi pemasaran digital dengan biaya minim yang efektif untuk UMKM kuliner lokal!",
-    "expected_source": "05_strategi_hpp_dan_pemasaran.md",
+    "expected_source": "05_strategi_hpp_margin_marketplace.md",
     "required_keywords": ["Google Business", "WhatsApp Business", "konten", "cerita"],
     "reference_answer": "Membuat profil Google Business (Google Maps), memanfaatkan WhatsApp Business dan katalog, serta membuat konten video proses di balik layar (storytelling) di media sosial."
   }
