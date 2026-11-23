@@ -529,3 +529,65 @@ def test_runtime_exceptions_return_safe_error_response_without_crashing():
         "https://pajak.go.id/info",
         "https://oss.go.id",
     ]
+
+
+def test_web_search_preserves_full_urls_past_600_chars_in_citations():
+    retriever = _make_local_retriever()
+    # Position url2 so it straddles character 600 of the formatted output
+    filler_to_cross_600 = "A" * 515
+    url1 = "https://pajak.go.id/artikel-satu-panjang-sekali"
+    url2 = "https://oss.go.id/panduan-nib-terbaru-2026-yang-melintasi-batas-preview-600-karakter"
+    url3 = "https://halal.go.id/program-sehati-gratis-umkm"
+    ddgs_rows = [
+        {"title": "Hasil 1", "href": url1, "body": filler_to_cross_600},
+        {"title": "Hasil 2", "href": url2, "body": "Ringkasan OSS RBA."},
+        {"title": "Hasil 3", "href": url3, "body": "Ringkasan SEHATI."},
+    ]
+
+    web_tool_llm = ToolCallingStubChatModel(
+        tool_name="web_search",
+        tool_args={"query": "regulasi UMKM 2026"},
+        final_text="Ringkasan hasil pencarian web.",
+    )
+    agent = LabaGuardAgent(
+        retriever=retriever,
+        llm=web_tool_llm,
+        web_search_fn=lambda q: ddgs_rows,
+    )
+    resp = agent.ask("Cari info web regulasi UMKM 2026", mode="agent_tools")
+    assert resp.error is None
+    assert url1 in resp.citations
+    assert url2 in resp.citations
+    assert url3 in resp.citations
+    assert all(c.startswith("https://") for c in resp.citations)
+    # Ensure no partial/truncated URL fragments leaked from preview
+    assert all(not c.endswith("...") for c in resp.citations)
+
+    # Also verify empty iterator from DDGS/web_search_fn returns SEARCH_FAILED
+    assert "SEARCH_FAILED" in agent_module._format_ddgs_results(iter([]))
+
+
+def test_stale_chat_history_not_leaked_when_current_turn_aimessage_empty():
+    retriever = _make_local_retriever()
+
+    class EmptyCurrentTurnExecutor:
+        def invoke(self, payload: Any, **kwargs: Any) -> dict:
+            # Echo history messages plus empty AI reply for current turn
+            return {
+                "messages": [
+                    *payload["messages"],
+                    AIMessage(content=""),
+                ]
+            }
+
+    agent = LabaGuardAgent(
+        retriever=retriever,
+        agent_executor=EmptyCurrentTurnExecutor(),
+    )
+    history = [
+        {"role": "user", "content": "Pertanyaan sebelumnya"},
+        {"role": "assistant", "content": "Jawaban lama yang tidak boleh bocor"},
+    ]
+    resp = agent.ask("Pertanyaan baru", chat_history=history, mode="agent_tools")
+    assert resp.answer == "Maaf, agent tidak menghasilkan jawaban."
+    assert "Jawaban lama yang tidak boleh bocor" not in resp.answer

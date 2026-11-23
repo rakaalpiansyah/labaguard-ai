@@ -102,17 +102,39 @@ def _extract_text_from_content(content: Any) -> str:
     return str(content).strip()
 
 
+def _is_human_message(msg: Any) -> bool:
+    if isinstance(msg, HumanMessage):
+        return True
+    if isinstance(msg, dict) and str(msg.get("role", "")).strip().lower() in ("user", "human"):
+        return True
+    return getattr(msg, "type", None) == "human"
+
+
+def _is_ai_message(msg: Any) -> bool:
+    if isinstance(msg, AIMessage):
+        return True
+    if isinstance(msg, dict) and str(msg.get("role", "")).strip().lower() in (
+        "assistant",
+        "ai",
+        "model",
+    ):
+        return True
+    return getattr(msg, "type", None) == "ai"
+
+
 def _extract_response_text(response: Any) -> str:
     if isinstance(response, dict):
         messages = response.get("messages")
         if isinstance(messages, list) and messages:
             for msg in reversed(messages):
-                if isinstance(msg, AIMessage):
-                    extracted = _extract_text_from_content(msg.content)
+                if _is_human_message(msg):
+                    break
+                if _is_ai_message(msg):
+                    raw_content = msg.get("content") if isinstance(msg, dict) else msg.content
+                    extracted = _extract_text_from_content(raw_content)
                     if extracted:
                         return extracted
-            last_msg = messages[-1]
-            return _extract_text_from_content(getattr(last_msg, "content", last_msg))
+            return ""
         if "output" in response:
             return _extract_text_from_content(response["output"])
     if hasattr(response, "content"):
@@ -148,6 +170,8 @@ def _format_ddgs_results(results: Any) -> str:
             lines.append(f"[{idx}] {title}\nURL: {href}\nRingkasan: {body}")
         else:
             lines.append(f"[{idx}] {item}")
+    if not lines:
+        return "SEARCH_FAILED: Tidak ada hasil pencarian web."
     return "\n\n".join(lines)
 
 
@@ -158,6 +182,7 @@ def _extract_urls(text: str) -> List[str]:
 def _build_citations(
     retrieved_chunks: List[RagChunk],
     trace_log: List[ToolTrace],
+    url_store: Optional[List[str]] = None,
 ) -> List[str]:
     citations: List[str] = []
     seen = set()
@@ -170,6 +195,11 @@ def _build_citations(
 
     for chunk in retrieved_chunks:
         _add(f"{chunk.source_file} ({chunk.section_title})")
+
+    if url_store is not None:
+        for url in url_store:
+            _add(url)
+        return citations
 
     for trace in trace_log:
         if trace.tool_name == "open_url" and not trace.output_preview.startswith("OPEN_URL_FAILED:"):
@@ -189,6 +219,7 @@ def build_umkm_tools(
     retrieved_store: Optional[List[RagChunk]] = None,
     web_search_fn: Optional[Callable[[str], str]] = None,
     open_url_fn: Optional[Callable[[str], str]] = None,
+    url_store: Optional[List[str]] = None,
 ) -> List[Any]:
     """Build the four LangChain @tool instances bound to per-request trace and retrieval logs."""
 
@@ -281,6 +312,11 @@ def build_umkm_tools(
         except Exception as exc:
             output = f"SEARCH_FAILED: {exc}"
 
+        if url_store is not None and not output.startswith("SEARCH_FAILED:"):
+            for extracted_url in _extract_urls(output):
+                if extracted_url and extracted_url not in url_store:
+                    url_store.append(extracted_url)
+
         trace_log.append(
             ToolTrace(
                 tool_name="web_search",
@@ -316,6 +352,11 @@ def build_umkm_tools(
                     output = extracted.strip()[:20000]
         except Exception as exc:
             output = f"OPEN_URL_FAILED: {exc}"
+
+        if url_store is not None and not output.startswith("OPEN_URL_FAILED:"):
+            cleaned_url = url.strip().rstrip(".,;:!?")
+            if cleaned_url and cleaned_url not in url_store:
+                url_store.append(cleaned_url)
 
         trace_log.append(
             ToolTrace(
@@ -380,6 +421,7 @@ class LabaGuardAgent:
         start_time: float,
         retrieved_chunks: Optional[List[RagChunk]] = None,
         tool_traces: Optional[List[ToolTrace]] = None,
+        url_store: Optional[List[str]] = None,
         prefix: str = "Maaf, terjadi kendala saat memproses permintaan AI",
     ) -> AgentChatResponse:
         err_detail = str(exc).strip() or type(exc).__name__
@@ -390,7 +432,7 @@ class LabaGuardAgent:
             mode=mode,
             retrieved_chunks=chunks,
             tool_traces=traces,
-            citations=_build_citations(chunks, traces),
+            citations=_build_citations(chunks, traces, url_store=url_store),
             latency_seconds=round(time.perf_counter() - start_time, 3),
             error=err_detail,
         )
@@ -422,6 +464,9 @@ class LabaGuardAgent:
         history_msgs = _convert_history(chat_history)
         trace_log: List[ToolTrace] = []
         retrieved_store: List[RagChunk] = []
+        url_store: Optional[List[str]] = (
+            [] if mode == "agent_tools" and self.agent_executor is None else None
+        )
 
         try:
             if mode == "agent_tools":
@@ -433,6 +478,7 @@ class LabaGuardAgent:
                         retrieved_store=retrieved_store,
                         web_search_fn=self.web_search_fn,
                         open_url_fn=self.open_url_fn,
+                        url_store=url_store,
                     )
                     executor = create_agent(
                         model=self.llm,
@@ -443,7 +489,7 @@ class LabaGuardAgent:
                     {"messages": [*history_msgs, HumanMessage(content=q_clean)]}
                 )
                 answer = _extract_response_text(raw_result) or "Maaf, agent tidak menghasilkan jawaban."
-                citations = _build_citations(retrieved_store, trace_log)
+                citations = _build_citations(retrieved_store, trace_log, url_store=url_store)
                 return AgentChatResponse(
                     answer=answer,
                     mode="agent_tools",
@@ -507,6 +553,7 @@ class LabaGuardAgent:
                 start_time=start_time,
                 retrieved_chunks=retrieved_store,
                 tool_traces=trace_log,
+                url_store=url_store,
             )
 
     def analyze_profit(self, result: MarketplaceProfitResult) -> AgentChatResponse:
