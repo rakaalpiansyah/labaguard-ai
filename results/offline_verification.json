@@ -1,0 +1,507 @@
+{
+  "verification_type": "offline_local_components",
+  "is_live_llm_benchmark": false,
+  "generated_at_utc": "2026-11-23T17:08:48.249505+00:00",
+  "dataset_path": "data/eval_dataset_v2.json",
+  "dataset_summary": {
+    "total_scenarios": 30,
+    "categories": {
+      "REGULASI_2025_2026": 10,
+      "LEGALITAS_UMKM": 10,
+      "SIMULASI_PROFIT": 10
+    }
+  },
+  "tfidf_retrieval": {
+    "backend": "tfidf_fallback",
+    "top_k": 3,
+    "total_questions": 20,
+    "hits": 20,
+    "recall_at_3": 1.0,
+    "recall_at_3_pct": 100.0,
+    "category_breakdown": {
+      "REGULASI_2025_2026": {
+        "total": 10,
+        "hits": 10,
+        "recall_at_3": 1.0,
+        "recall_at_3_pct": 100.0
+      },
+      "LEGALITAS_UMKM": {
+        "total": 10,
+        "hits": 10,
+        "recall_at_3": 1.0,
+        "recall_at_3_pct": 100.0
+      }
+    },
+    "details": [
+      {
+        "id": "V2_01",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "05_strategi_hpp_margin_marketplace.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.64,
+        "hit": true
+      },
+      {
+        "id": "V2_02",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.3859,
+        "hit": true
+      },
+      {
+        "id": "V2_03",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "05_strategi_hpp_margin_marketplace.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.4944,
+        "hit": true
+      },
+      {
+        "id": "V2_04",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.2879,
+        "hit": true
+      },
+      {
+        "id": "V2_05",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.4497,
+        "hit": true
+      },
+      {
+        "id": "V2_06",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.3165,
+        "hit": true
+      },
+      {
+        "id": "V2_07",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.392,
+        "hit": true
+      },
+      {
+        "id": "V2_08",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.3555,
+        "hit": true
+      },
+      {
+        "id": "V2_09",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "02_sertifikasi_halal_bpjph.md",
+        "retrieved_sources": [
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md"
+        ],
+        "top_score": 0.2933,
+        "hit": true
+      },
+      {
+        "id": "V2_10",
+        "category": "REGULASI_2025_2026",
+        "expected_source": "02_sertifikasi_halal_bpjph.md",
+        "retrieved_sources": [
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md"
+        ],
+        "top_score": 0.4151,
+        "hit": true
+      },
+      {
+        "id": "V2_11",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "01_panduan_nib_oss.md",
+        "retrieved_sources": [
+          "01_panduan_nib_oss.md",
+          "01_panduan_nib_oss.md",
+          "01_panduan_nib_oss.md"
+        ],
+        "top_score": 0.2153,
+        "hit": true
+      },
+      {
+        "id": "V2_12",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "01_panduan_nib_oss.md",
+        "retrieved_sources": [
+          "01_panduan_nib_oss.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "02_sertifikasi_halal_bpjph.md"
+        ],
+        "top_score": 0.3262,
+        "hit": true
+      },
+      {
+        "id": "V2_13",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "01_panduan_nib_oss.md",
+        "retrieved_sources": [
+          "01_panduan_nib_oss.md",
+          "02_sertifikasi_halal_bpjph.md",
+          "01_panduan_nib_oss.md"
+        ],
+        "top_score": 0.2909,
+        "hit": true
+      },
+      {
+        "id": "V2_14",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "02_sertifikasi_halal_bpjph.md",
+        "retrieved_sources": [
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md"
+        ],
+        "top_score": 0.3,
+        "hit": true
+      },
+      {
+        "id": "V2_15",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "02_sertifikasi_halal_bpjph.md",
+        "retrieved_sources": [
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md",
+          "02_sertifikasi_halal_bpjph.md"
+        ],
+        "top_score": 0.2384,
+        "hit": true
+      },
+      {
+        "id": "V2_16",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "03_izin_edar_spp_irt.md",
+        "retrieved_sources": [
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md"
+        ],
+        "top_score": 0.3466,
+        "hit": true
+      },
+      {
+        "id": "V2_17",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "03_izin_edar_spp_irt.md",
+        "retrieved_sources": [
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md"
+        ],
+        "top_score": 0.3074,
+        "hit": true
+      },
+      {
+        "id": "V2_18",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "03_izin_edar_spp_irt.md",
+        "retrieved_sources": [
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md"
+        ],
+        "top_score": 0.288,
+        "hit": true
+      },
+      {
+        "id": "V2_19",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "03_izin_edar_spp_irt.md",
+        "retrieved_sources": [
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md",
+          "03_izin_edar_spp_irt.md"
+        ],
+        "top_score": 0.1461,
+        "hit": true
+      },
+      {
+        "id": "V2_20",
+        "category": "LEGALITAS_UMKM",
+        "expected_source": "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+        "retrieved_sources": [
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md",
+          "04_pajak_umkm_pp20_2026_pmk37_2025.md"
+        ],
+        "top_score": 0.2701,
+        "hit": true
+      }
+    ]
+  },
+  "profit_engine_verification": {
+    "tolerance": 0.05,
+    "total_scenarios": 10,
+    "passed_scenarios": 10,
+    "numerical_accuracy_pct": 100.0,
+    "max_abs_diff": 0.0,
+    "details": [
+      {
+        "id": "V2_21",
+        "product_name": "Keripik Pisang Cokelat 150g",
+        "profit_status": "PROFIT_AMAN",
+        "expected_metrics": {
+          "net_profit": 8625.0,
+          "min_breakeven_price": 15142.86,
+          "max_safe_discount_pct": 39.43
+        },
+        "actual_metrics": {
+          "net_profit": 8625.0,
+          "min_breakeven_price": 15142.86,
+          "max_safe_discount_pct": 39.43
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_22",
+        "product_name": "Sambal Roa Botol 200g",
+        "profit_status": "PROFIT_AMAN",
+        "expected_metrics": {
+          "net_profit": 12150.0,
+          "min_breakeven_price": 21348.31,
+          "max_safe_discount_pct": 39.0
+        },
+        "actual_metrics": {
+          "net_profit": 12150.0,
+          "min_breakeven_price": 21348.31,
+          "max_safe_discount_pct": 39.0
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_23",
+        "product_name": "Hijab Voal Premium",
+        "profit_status": "PROFIT_AMAN",
+        "expected_metrics": {
+          "net_profit": 14250.0,
+          "min_breakeven_price": 33620.69,
+          "max_safe_discount_pct": 29.78
+        },
+        "actual_metrics": {
+          "net_profit": 14250.0,
+          "min_breakeven_price": 33620.69,
+          "max_safe_discount_pct": 29.78
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_24",
+        "product_name": "Kopi Arabika Bubuk 250g",
+        "profit_status": "RUGI",
+        "expected_metrics": {
+          "net_profit": -2700.0,
+          "min_breakeven_price": 43195.27,
+          "max_safe_discount_pct": 0.0
+        },
+        "actual_metrics": {
+          "net_profit": -2700.0,
+          "min_breakeven_price": 43195.27,
+          "max_safe_discount_pct": 0.0
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_25",
+        "product_name": "Basreng Pedas Daun Jeruk 200g",
+        "profit_status": "PROFIT_AMAN",
+        "expected_metrics": {
+          "net_profit": 4820.0,
+          "min_breakeven_price": 12427.75,
+          "max_safe_discount_pct": 27.86
+        },
+        "actual_metrics": {
+          "net_profit": 4820.0,
+          "min_breakeven_price": 12427.75,
+          "max_safe_discount_pct": 27.86
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_26",
+        "product_name": "Madu Hutan Murni 500ml",
+        "profit_status": "PROFIT_AMAN",
+        "expected_metrics": {
+          "net_profit": 28300.0,
+          "min_breakeven_price": 63202.25,
+          "max_safe_discount_pct": 33.47
+        },
+        "actual_metrics": {
+          "net_profit": 28300.0,
+          "min_breakeven_price": 63202.25,
+          "max_safe_discount_pct": 33.47
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_27",
+        "product_name": "Kaos Polos Cotton Combed 30s",
+        "profit_status": "PROFIT_TIPIS",
+        "expected_metrics": {
+          "net_profit": 3480.0,
+          "min_breakeven_price": 38953.49,
+          "max_safe_discount_pct": 8.43
+        },
+        "actual_metrics": {
+          "net_profit": 3480.0,
+          "min_breakeven_price": 38953.49,
+          "max_safe_discount_pct": 8.43
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_28",
+        "product_name": "Kue Kering Nastar Toples 500g",
+        "profit_status": "PROFIT_AMAN",
+        "expected_metrics": {
+          "net_profit": 31500.0,
+          "min_breakeven_price": 50000.0,
+          "max_safe_discount_pct": 41.18
+        },
+        "actual_metrics": {
+          "net_profit": 31500.0,
+          "min_breakeven_price": 50000.0,
+          "max_safe_discount_pct": 41.18
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_29",
+        "product_name": "Skincare Serum Wajah Lokal 20ml",
+        "profit_status": "PROFIT_AMAN",
+        "expected_metrics": {
+          "net_profit": 25195.0,
+          "min_breakeven_price": 51183.43,
+          "max_safe_discount_pct": 33.5
+        },
+        "actual_metrics": {
+          "net_profit": 25195.0,
+          "min_breakeven_price": 51183.43,
+          "max_safe_discount_pct": 33.5
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      },
+      {
+        "id": "V2_30",
+        "product_name": "Abon Sapi Kemasan 100g",
+        "profit_status": "PROFIT_TIPIS",
+        "expected_metrics": {
+          "net_profit": 510.0,
+          "min_breakeven_price": 26420.45,
+          "max_safe_discount_pct": 1.93
+        },
+        "actual_metrics": {
+          "net_profit": 510.0,
+          "min_breakeven_price": 26420.45,
+          "max_safe_discount_pct": 1.93
+        },
+        "abs_diffs": {
+          "net_profit": 0.0,
+          "min_breakeven_price": 0.0,
+          "max_safe_discount_pct": 0.0
+        },
+        "max_abs_diff": 0.0,
+        "passed": true
+      }
+    ]
+  }
+}
