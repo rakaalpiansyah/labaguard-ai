@@ -15,7 +15,7 @@ import pandas as pd
 import streamlit as st
 
 import src.evaluator as evaluator
-from src.agent import DEFAULT_MODEL_NAME, LabaGuardAgent
+from src.agent import DEFAULT_MODEL_NAME, DEFAULT_PROVIDER, PROVIDER_MODELS, LabaGuardAgent
 from src.profit_engine import (
     CHANNEL_PRESETS,
     MarketplaceProfitInput,
@@ -42,6 +42,10 @@ MODE_OPTIONS: Dict[str, str] = {
     "Zero-Shot LLM": "zero_shot",
 }
 MODE_CODE_TO_LABEL: Dict[str, str] = {v: k for k, v in MODE_OPTIONS.items()}
+PROVIDER_OPTIONS: Dict[str, str] = {
+    "Google Gemini": "gemini",
+    "Groq (Open Models)": "groq",
+}
 
 QUICK_PROMPTS: List[Tuple[str, str]] = [
     (
@@ -148,8 +152,14 @@ def _get_session_retriever(api_key: str) -> HybridRAGRetriever:
 
 
 def _init_session_state() -> None:
+    st.session_state.setdefault("llm_provider_label", "Google Gemini")
+    st.session_state.setdefault("llm_model_name", DEFAULT_MODEL_NAME)
     if "gemini_api_key_input" not in st.session_state:
         st.session_state["gemini_api_key_input"] = os.getenv("GEMINI_API_KEY", "").strip()
+    if "groq_api_key_input" not in st.session_state:
+        st.session_state["groq_api_key_input"] = os.getenv("GROQ_API_KEY", "").strip()
+    if "serpapi_api_key_input" not in st.session_state:
+        st.session_state["serpapi_api_key_input"] = os.getenv("SERPAPI_API_KEY", "").strip()
     if "chat_mode_selector" not in st.session_state:
         st.session_state["chat_mode_selector"] = "Agentic RAG + Tools"
     if "chat_messages" not in st.session_state:
@@ -865,32 +875,69 @@ def _render_retriever_status(status_slot: Any, retriever: HybridRAGRetriever) ->
         )
 
 
-def _render_sidebar(retriever: HybridRAGRetriever) -> Tuple[str, str]:
+def _render_sidebar(retriever: HybridRAGRetriever) -> Dict[str, str]:
     with st.sidebar:
         st.markdown("### LabaGuard UMKM")
         st.caption("Asisten regulasi usaha 2025 hingga 2026 dan simulator margin anti-rugi.")
         st.divider()
 
-        st.markdown("#### Kunci API Gemini")
+        st.markdown("#### Provider & Model LLM")
+        selected_provider_label = st.selectbox(
+            "Provider LLM",
+            options=list(PROVIDER_OPTIONS.keys()),
+            key="llm_provider_label",
+        )
+        selected_provider = PROVIDER_OPTIONS[selected_provider_label]
+        model_choices = PROVIDER_MODELS[selected_provider]
+        if st.session_state.get("llm_model_name") not in model_choices:
+            st.session_state["llm_model_name"] = model_choices[0]
+        selected_model = st.selectbox(
+            "Model LLM",
+            options=model_choices,
+            key="llm_model_name",
+        )
+
+        st.markdown("#### Kunci API")
         st.text_input(
             "Google Gemini API Key",
             type="password",
             key="gemini_api_key_input",
-            help="Isi atau timpa GEMINI_API_KEY sementara untuk sesi ini.",
+            help="Mengaktifkan LLM Gemini dan vector embedding FAISS (models/gemini-embedding-001).",
         )
+        gemini_key = st.session_state.get("gemini_api_key_input", "").strip()
 
-        # Read latest widget value after text_input renders
-        effective_api_key = st.session_state.get("gemini_api_key_input", "").strip()
-        if effective_api_key:
+        if selected_provider == "groq":
+            st.text_input(
+                "Groq API Key",
+                type="password",
+                key="groq_api_key_input",
+                help="Diperlukan saat memilih provider Groq (Open Models).",
+            )
+        groq_key = st.session_state.get("groq_api_key_input", "").strip()
+
+        with st.expander("Kunci Opsional (SerpAPI Google Search)"):
+            st.text_input(
+                "SerpAPI Key (Opsional)",
+                type="password",
+                key="serpapi_api_key_input",
+                help="Opsional: aktifkan Google Search via SerpAPI; kosongkan untuk fallback DuckDuckGo.",
+            )
+        serpapi_key = st.session_state.get("serpapi_api_key_input", "").strip()
+
+        active_llm_key = gemini_key if selected_provider == "gemini" else groq_key
+        active_key_env = "GEMINI_API_KEY" if selected_provider == "gemini" else "GROQ_API_KEY"
+        if active_llm_key:
             st.markdown(
-                '<div class="sidebar-status-box">'
-                '<strong>Status API Key:</strong> Tersambung (siap memanggil Gemini)'
-                "</div>",
+                f'<div class="sidebar-status-box">'
+                f'<strong>Status API Key:</strong> Tersambung ke '
+                f'<code>{html.escape(selected_provider)}</code> '
+                f'(<code>{html.escape(selected_model)}</code>)'
+                f"</div>",
                 unsafe_allow_html=True,
             )
         else:
             st.warning(
-                "GEMINI_API_KEY belum diisi. Tab Simulator Profit dan pencarian dokumen lokal "
+                f"{active_key_env} belum diisi. Tab Simulator Profit dan pencarian dokumen lokal "
                 "tetap berjalan penuh, sementara sintesis jawaban AI menunggu API key."
             )
 
@@ -973,7 +1020,14 @@ def _render_sidebar(retriever: HybridRAGRetriever) -> Tuple[str, str]:
             st.session_state["chat_messages"] = []
             st.rerun()
 
-    return effective_api_key, selected_mode_code
+    return {
+        "provider": selected_provider,
+        "model_name": selected_model,
+        "gemini_api_key": gemini_key,
+        "active_api_key": active_llm_key,
+        "serpapi_key": serpapi_key,
+        "mode_code": selected_mode_code,
+    }
 
 
 def _render_tool_traces_expander(traces: List[Dict[str, Any]]) -> None:
@@ -1057,9 +1111,15 @@ def _render_single_chat_message(
 
 def _render_chat_tab(
     retriever: HybridRAGRetriever,
-    effective_api_key: str,
-    selected_mode_code: str,
+    sidebar_cfg: Dict[str, str],
 ) -> None:
+    effective_api_key = sidebar_cfg.get("active_api_key", "")
+    selected_mode_code = sidebar_cfg.get("mode_code", "agent_tools")
+    provider = sidebar_cfg.get("provider", DEFAULT_PROVIDER)
+    model_name = sidebar_cfg.get("model_name", DEFAULT_MODEL_NAME)
+    serpapi_key = sidebar_cfg.get("serpapi_key", "")
+    active_key_env = "GROQ_API_KEY" if provider == "groq" else "GEMINI_API_KEY"
+
     st.markdown("### Asisten Chat Agent")
     st.caption(
         "Konsultasi perizinan (NIB OSS, Halal BPJPH, SPP-IRT), pajak UMKM terbaru "
@@ -1118,11 +1178,11 @@ def _render_chat_tab(
                     dict.fromkeys(f"{c.source_file} ({c.section_title})" for c in retrieved_local)
                 )
                 fallback_msg = (
-                    "GEMINI_API_KEY belum diisi di sidebar, sehingga model bahasa belum aktif. "
+                    f"{active_key_env} belum diisi di sidebar, sehingga model bahasa belum aktif. "
                     + (
                         "Berikut cuplikan dokumen regulasi lokal yang ditemukan oleh retriever:"
                         if local_chunks_payload
-                        else "Masukkan GEMINI_API_KEY untuk menjalankan mode Zero-Shot, atau gunakan Tab Simulator Harga & Anti-Rugi secara offline."
+                        else f"Masukkan {active_key_env} untuk menjalankan mode Zero-Shot, atau gunakan Tab Simulator Harga & Anti-Rugi secara offline."
                     )
                 )
                 assistant_msg: Dict[str, Any] = {
@@ -1133,14 +1193,16 @@ def _render_chat_tab(
                     "tool_traces": [],
                     "retrieved_chunks": local_chunks_payload,
                     "citations": local_citations,
-                    "warning": "GEMINI_API_KEY belum diisi. Masukkan API key di sidebar untuk mengaktifkan generasi jawaban AI.",
+                    "warning": f"{active_key_env} belum diisi. Masukkan API key di sidebar untuk mengaktifkan generasi jawaban AI.",
                     "error": None,
                 }
             else:
                 agent = LabaGuardAgent(
                     retriever=retriever,
                     api_key=effective_api_key,
-                    model_name=DEFAULT_MODEL_NAME,
+                    model_name=model_name,
+                    provider=provider,  # type: ignore[arg-type]
+                    serpapi_key=serpapi_key or None,
                 )
                 mode_label = MODE_CODE_TO_LABEL.get(selected_mode_code, selected_mode_code)
                 with st.spinner(f"Memproses pertanyaan pada mode {mode_label}..."):
@@ -1211,8 +1273,14 @@ def _render_chat_tab(
 
 def _render_simulator_tab(
     retriever: HybridRAGRetriever,
-    effective_api_key: str,
+    sidebar_cfg: Dict[str, str],
 ) -> None:
+    effective_api_key = sidebar_cfg.get("active_api_key", "")
+    provider = sidebar_cfg.get("provider", DEFAULT_PROVIDER)
+    model_name = sidebar_cfg.get("model_name", DEFAULT_MODEL_NAME)
+    serpapi_key = sidebar_cfg.get("serpapi_key", "")
+    active_key_env = "GROQ_API_KEY" if provider == "groq" else "GEMINI_API_KEY"
+
     st.markdown("### Simulator Harga & Anti-Rugi Marketplace")
     st.caption(
         "Seluruh perhitungan potongan, pajak PPh Pasal 22 (PMK 37/2025), harga minimal anti-rugi, "
@@ -1463,19 +1531,25 @@ def _render_simulator_tab(
                 st.session_state["sim_ai_analysis"] = {
                     "sig": input_sig,
                     "missing_key": True,
+                    "key_env": active_key_env,
+                    "model_name": model_name,
                     "context": format_profit_context(res),
                 }
             else:
                 agent = LabaGuardAgent(
                     retriever=retriever,
                     api_key=effective_api_key,
-                    model_name=DEFAULT_MODEL_NAME,
+                    model_name=model_name,
+                    provider=provider,  # type: ignore[arg-type]
+                    serpapi_key=serpapi_key or None,
                 )
-                with st.spinner("Menyusun rekomendasi strategi margin dan harga bersama Gemini..."):
+                with st.spinner(f"Menyusun rekomendasi strategi margin dan harga bersama {provider} ({model_name})..."):
                     analysis_resp = agent.analyze_profit(res)
                 st.session_state["sim_ai_analysis"] = {
                     "sig": input_sig,
                     "missing_key": False,
+                    "key_env": active_key_env,
+                    "model_name": model_name,
                     "answer": analysis_resp.answer,
                     "error": analysis_resp.error,
                     "latency": analysis_resp.latency_seconds,
@@ -1486,7 +1560,8 @@ def _render_simulator_tab(
         if saved_analysis and saved_analysis.get("sig") == input_sig:
             if saved_analysis.get("missing_key"):
                 st.warning(
-                    "GEMINI_API_KEY belum diisi di sidebar. Berikut ringkasan hasil deterministik yang siap Anda salin:"
+                    f"{saved_analysis.get('key_env', active_key_env)} belum diisi di sidebar. "
+                    "Berikut ringkasan hasil deterministik yang siap Anda salin:"
                 )
                 st.code(saved_analysis["context"], language="text")
             elif saved_analysis.get("error"):
@@ -1497,7 +1572,8 @@ def _render_simulator_tab(
                 with st.container(border=True):
                     st.markdown(saved_analysis.get("answer", ""))
                 st.caption(
-                    f"Model: {DEFAULT_MODEL_NAME} | Latensi analisis: {saved_analysis.get('latency', 0.0):.3f} detik"
+                    f"Model: {saved_analysis.get('model_name', model_name)} | "
+                    f"Latensi analisis: {saved_analysis.get('latency', 0.0):.3f} detik"
                 )
 
 
@@ -1696,9 +1772,10 @@ def main() -> None:
 
     initial_key = st.session_state.get("gemini_api_key_input", "").strip()
     retriever = _get_session_retriever(initial_key)
-    effective_api_key, selected_mode_code = _render_sidebar(retriever)
-    if effective_api_key != initial_key:
-        retriever = _get_session_retriever(effective_api_key)
+    sidebar_cfg = _render_sidebar(retriever)
+    gemini_key = sidebar_cfg.get("gemini_api_key", "")
+    if gemini_key != initial_key:
+        retriever = _get_session_retriever(gemini_key)
 
     st.markdown(
         '<div class="app-masthead">'
@@ -1719,10 +1796,10 @@ def main() -> None:
     )
 
     with tab_chat:
-        _render_chat_tab(retriever, effective_api_key, selected_mode_code)
+        _render_chat_tab(retriever, sidebar_cfg)
 
     with tab_sim:
-        _render_simulator_tab(retriever, effective_api_key)
+        _render_simulator_tab(retriever, sidebar_cfg)
 
     with tab_eval:
         _render_evaluation_tab()

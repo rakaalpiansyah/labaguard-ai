@@ -22,7 +22,19 @@ from src.profit_engine import (
 from src.rag_engine import HybridRAGRetriever, RagChunk
 
 
+DEFAULT_PROVIDER: Literal["gemini", "groq"] = "gemini"
 DEFAULT_MODEL_NAME = "gemini-3.1-flash-lite"
+PROVIDER_MODELS: Dict[str, List[str]] = {
+    "gemini": [
+        "gemini-3.1-flash-lite",
+        "models/gemini-3.5-flash-lite",
+    ],
+    "groq": [
+        "openai/gpt-oss-120b",
+        "meta-llama/llama-3.3-70b-versatile",
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+    ],
+}
 _URL_PATTERN = re.compile(r"https?://[^\s\)\]>\"']+")
 _MAX_OPEN_URL_CHARS = 20_000
 _MAX_OPEN_URL_RAW_HTML_CHARS = 500_000
@@ -178,6 +190,72 @@ def _format_ddgs_results(results: Any) -> str:
     return "\n\n".join(lines)
 
 
+def _format_serpapi_results(results: Any) -> str:
+    if not isinstance(results, dict):
+        return "SEARCH_FAILED: Format hasil SerpAPI tidak valid."
+    organic = results.get("organic_results")
+    if not isinstance(organic, list) or not organic:
+        return "SEARCH_FAILED: Tidak ada hasil pencarian Google."
+    lines: List[str] = []
+    for idx, item in enumerate(organic, start=1):
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "Tanpa Judul").strip()
+        link = str(item.get("link") or item.get("url") or "").strip()
+        snippet = str(item.get("snippet") or "").strip()
+        lines.append(f"[{idx}] {title}\nURL: {link}\nRingkasan: {snippet}")
+    if not lines:
+        return "SEARCH_FAILED: Tidak ada hasil pencarian Google."
+    return "\n\n".join(lines)
+
+
+def google_search_serpapi(
+    query: str,
+    api_key: Optional[str] = None,
+    num: int = 5,
+) -> str:
+    """Query Google organic results via SerpAPI for Indonesian UMKM topics."""
+    resolved_key = (api_key.strip() if isinstance(api_key, str) else "") or os.getenv(
+        "SERPAPI_API_KEY", ""
+    ).strip()
+    if not resolved_key:
+        return "SEARCH_FAILED: SERPAPI_API_KEY belum diatur."
+    try:
+        from serpapi import GoogleSearch
+    except ImportError:
+        return "SEARCH_FAILED: Paket serpapi belum terpasang."
+
+    params = {
+        "q": query,
+        "api_key": resolved_key,
+        "engine": "google",
+        "num": num,
+        "hl": "id",
+        "gl": "id",
+    }
+    raw_results = GoogleSearch(params).get_dict()
+    return _format_serpapi_results(raw_results)
+
+
+def list_groq_models(api_key: Optional[str] = None) -> List[str]:
+    """List available model IDs from the configured Groq account."""
+    resolved_key = (api_key.strip() if isinstance(api_key, str) else "") or os.getenv(
+        "GROQ_API_KEY", ""
+    ).strip()
+    if not resolved_key:
+        raise ValueError("GROQ_API_KEY belum diatur.")
+    from groq import Groq
+
+    client = Groq(api_key=resolved_key)
+    models_resp = client.models.list()
+    model_ids = [
+        str(m.id).strip()
+        for m in getattr(models_resp, "data", [])
+        if getattr(m, "id", None)
+    ]
+    return sorted(model_ids)
+
+
 def _extract_urls(text: str) -> List[str]:
     return [match.rstrip(".,;:!?") for match in _URL_PATTERN.findall(text)]
 
@@ -223,6 +301,8 @@ def build_umkm_tools(
     web_search_fn: Optional[Callable[[str], str]] = None,
     open_url_fn: Optional[Callable[[str], str]] = None,
     url_store: Optional[List[str]] = None,
+    serpapi_key: Optional[str] = None,
+    serpapi_search_fn: Optional[Callable[[str], Any]] = None,
 ) -> List[Any]:
     """Build the four LangChain @tool instances bound to per-request trace and retrieval logs."""
 
@@ -297,9 +377,13 @@ def build_umkm_tools(
         )
         return output
 
+    resolved_serpapi_key = (
+        serpapi_key.strip() if isinstance(serpapi_key, str) else ""
+    ) or os.getenv("SERPAPI_API_KEY", "").strip()
+
     @tool
     def web_search(query: str) -> str:
-        """Cari informasi web terbaru melalui DuckDuckGo saat data tidak tersedia di basis pengetahuan internal UMKM."""
+        """Cari informasi web terbaru melalui Google (SerpAPI bila tersedia) atau DuckDuckGo saat data tidak tersedia di basis pengetahuan internal UMKM."""
         try:
             if web_search_fn is not None:
                 raw = web_search_fn(query)
@@ -310,8 +394,29 @@ def build_umkm_tools(
                 else:
                     output = str(raw).strip()
             else:
-                results = DDGS().text(query, max_results=5)
-                output = _format_ddgs_results(results)
+                serp_output: Optional[str] = None
+                if serpapi_search_fn is not None or resolved_serpapi_key:
+                    try:
+                        if serpapi_search_fn is not None:
+                            raw_serp = serpapi_search_fn(query)
+                            if isinstance(raw_serp, dict):
+                                serp_output = _format_serpapi_results(raw_serp)
+                            elif raw_serp is None or not str(raw_serp).strip():
+                                serp_output = "SEARCH_FAILED: Tidak ada hasil pencarian Google."
+                            else:
+                                serp_output = str(raw_serp).strip()
+                        else:
+                            serp_output = google_search_serpapi(
+                                query, api_key=resolved_serpapi_key
+                            )
+                    except Exception:
+                        serp_output = None
+
+                if serp_output and not serp_output.startswith("SEARCH_FAILED:"):
+                    output = serp_output
+                else:
+                    results = DDGS().text(query, max_results=5)
+                    output = _format_ddgs_results(results)
         except Exception as exc:
             output = f"SEARCH_FAILED: {exc}"
 
@@ -390,25 +495,65 @@ class LabaGuardAgent:
         agent_executor: Optional[Any] = None,
         web_search_fn: Optional[Callable[[str], str]] = None,
         open_url_fn: Optional[Callable[[str], str]] = None,
+        provider: Literal["gemini", "groq"] = DEFAULT_PROVIDER,
+        serpapi_key: Optional[str] = None,
+        serpapi_search_fn: Optional[Callable[[str], Any]] = None,
     ) -> None:
+        normalized_provider = str(provider).strip().lower()
+        if normalized_provider not in ("gemini", "groq"):
+            raise ValueError(f"Provider tidak didukung: {provider}")
+        self.provider: Literal["gemini", "groq"] = normalized_provider  # type: ignore[assignment]
         self.retriever = retriever
-        self.model_name = model_name
+
+        resolved_model = (model_name or "").strip() or DEFAULT_MODEL_NAME
+        if self.provider == "groq" and resolved_model == DEFAULT_MODEL_NAME:
+            resolved_model = PROVIDER_MODELS["groq"][0]
+        self.model_name = resolved_model
+
+        env_var_name = "GROQ_API_KEY" if self.provider == "groq" else "GEMINI_API_KEY"
         resolved_key = (api_key.strip() if isinstance(api_key, str) else "") or (
-            os.getenv("GEMINI_API_KEY", "").strip()
+            os.getenv(env_var_name, "").strip()
         )
         self.api_key: Optional[str] = resolved_key or None
+        self.serpapi_key: Optional[str] = (
+            serpapi_key.strip() if isinstance(serpapi_key, str) else ""
+        ) or os.getenv("SERPAPI_API_KEY", "").strip() or None
+        self.serpapi_search_fn = serpapi_search_fn
+
         self.llm = llm
         if self.llm is None and self.api_key:
-            self.llm = ChatGoogleGenerativeAI(
-                model=self.model_name,
-                google_api_key=self.api_key,
-                temperature=0.2,
-            )
+            if self.provider == "groq":
+                from langchain_groq import ChatGroq
+
+                self.llm = ChatGroq(
+                    model=self.model_name,
+                    api_key=self.api_key,
+                    temperature=0.2,
+                )
+            else:
+                self.llm = ChatGoogleGenerativeAI(
+                    model=self.model_name,
+                    google_api_key=self.api_key,
+                    temperature=0.2,
+                )
         self.agent_executor = agent_executor
         self.web_search_fn = web_search_fn
         self.open_url_fn = open_url_fn
 
     def _missing_key_response(self, mode: str) -> AgentChatResponse:
+        if self.provider == "groq":
+            return AgentChatResponse(
+                answer=(
+                    "GROQ_API_KEY belum diatur. Silakan isi API Key Groq di sidebar "
+                    "atau environment variable GROQ_API_KEY untuk menggunakan fitur AI."
+                ),
+                mode=mode,
+                retrieved_chunks=[],
+                tool_traces=[],
+                citations=[],
+                latency_seconds=0.0,
+                error="GROQ_API_KEY belum diatur atau model LLM belum tersedia.",
+            )
         return AgentChatResponse(
             answer=(
                 "GEMINI_API_KEY belum diatur. Silakan isi API Key Gemini di sidebar "
@@ -487,6 +632,8 @@ class LabaGuardAgent:
                         web_search_fn=self.web_search_fn,
                         open_url_fn=self.open_url_fn,
                         url_store=url_store,
+                        serpapi_key=self.serpapi_key,
+                        serpapi_search_fn=self.serpapi_search_fn,
                     )
                     executor = create_agent(
                         model=self.llm,

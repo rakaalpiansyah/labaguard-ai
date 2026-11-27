@@ -521,7 +521,18 @@ def test_main_skips_duplicate_retriever_lookup_when_key_unchanged(
         "_get_session_retriever",
         lambda key: lookup_calls.append(key) or object(),
     )
-    monkeypatch.setattr(app_module, "_render_sidebar", lambda r: ("same-key", "agent_tools"))
+    monkeypatch.setattr(
+        app_module,
+        "_render_sidebar",
+        lambda r: {
+            "provider": "gemini",
+            "model_name": "gemini-3.1-flash-lite",
+            "gemini_api_key": "same-key",
+            "active_api_key": "same-key",
+            "serpapi_key": "",
+            "mode_code": "agent_tools",
+        },
+    )
     monkeypatch.setattr(app_module, "_render_chat_tab", lambda *a, **kw: None)
     monkeypatch.setattr(app_module, "_render_simulator_tab", lambda *a, **kw: None)
     monkeypatch.setattr(app_module, "_render_evaluation_tab", lambda: None)
@@ -531,7 +542,18 @@ def test_main_skips_duplicate_retriever_lookup_when_key_unchanged(
 
     # When sidebar updates the key, main() refreshes retriever once more
     lookup_calls.clear()
-    monkeypatch.setattr(app_module, "_render_sidebar", lambda r: ("updated-key", "agent_tools"))
+    monkeypatch.setattr(
+        app_module,
+        "_render_sidebar",
+        lambda r: {
+            "provider": "gemini",
+            "model_name": "gemini-3.1-flash-lite",
+            "gemini_api_key": "updated-key",
+            "active_api_key": "updated-key",
+            "serpapi_key": "",
+            "mode_code": "agent_tools",
+        },
+    )
     app_module.main()
     assert lookup_calls == ["same-key", "updated-key"]
 
@@ -599,3 +621,33 @@ def test_waterfall_connectors_and_compliance_rules() -> None:
     req_lower = req_src.lower()
     for pkg in expected_packages:
         assert pkg.lower() in req_lower, f"Missing package in requirements.txt: {pkg}"
+
+
+def test_sidebar_switches_provider_to_groq_and_updates_models(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_offline_test_env(monkeypatch)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=25).run()
+    assert not at.exception
+    assert len(at.sidebar.selectbox) >= 2
+    assert list(at.sidebar.selectbox[1].options) == [
+        "gemini-3.1-flash-lite",
+        "models/gemini-3.5-flash-lite",
+    ]
+
+    at.sidebar.selectbox[0].select("Groq (Open Models)")
+    at = at.run()
+    assert not at.exception
+    assert list(at.sidebar.selectbox[1].options) == [
+        "openai/gpt-oss-120b",
+        "meta-llama/llama-3.3-70b-versatile",
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+    ]
+    assert at.sidebar.selectbox[1].value == "openai/gpt-oss-120b"
+    assert any(
+        "Groq API Key" in str(getattr(w, "label", "")) for w in at.sidebar.text_input
+    )
+    sidebar_warnings = "\n".join(str(getattr(w, "value", "")) for w in at.sidebar.warning)
+    assert "GROQ_API_KEY" in sidebar_warnings

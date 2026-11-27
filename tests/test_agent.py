@@ -615,3 +615,115 @@ def test_open_url_rejects_non_http_schemes_without_calling_requests_get(
         assert "http atau https" in out
 
     assert called_urls == []
+
+
+def test_groq_provider_missing_key_reports_groq_error(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    retriever = _make_local_retriever()
+    agent = LabaGuardAgent(retriever=retriever, provider="groq")
+    assert agent.provider == "groq"
+    assert agent.model_name == "openai/gpt-oss-120b"
+
+    resp = agent.ask("Bagaimana cara menghitung HPP?", mode="zero_shot")
+    assert resp.error is not None
+    assert "GROQ_API_KEY" in resp.error
+    assert "GROQ_API_KEY" in resp.answer
+
+
+def test_invalid_provider_raises_value_error():
+    retriever = _make_local_retriever()
+    with pytest.raises(ValueError, match="Provider tidak didukung"):
+        LabaGuardAgent(retriever=retriever, provider="unknown")  # type: ignore[arg-type]
+
+
+def test_groq_provider_instantiates_chat_groq(monkeypatch: pytest.MonkeyPatch):
+    import langchain_groq
+
+    captured: dict = {}
+
+    class DummyChatGroq:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
+
+    monkeypatch.setattr(langchain_groq, "ChatGroq", DummyChatGroq)
+    retriever = _make_local_retriever()
+    agent = LabaGuardAgent(
+        retriever=retriever,
+        provider="groq",
+        api_key="gsk-offline-dummy",
+        model_name="meta-llama/llama-3.3-70b-versatile",
+    )
+    assert isinstance(agent.llm, DummyChatGroq)
+    assert captured["model"] == "meta-llama/llama-3.3-70b-versatile"
+    assert captured["api_key"] == "gsk-offline-dummy"
+    assert captured["temperature"] == 0.2
+
+
+def test_gemini_35_flash_lite_model_accepted():
+    assert "models/gemini-3.5-flash-lite" in agent_module.PROVIDER_MODELS["gemini"]
+    retriever = _make_local_retriever()
+    agent = LabaGuardAgent(
+        retriever=retriever,
+        api_key="dummy-offline-test-key",
+        model_name="models/gemini-3.5-flash-lite",
+    )
+    assert agent.model_name == "models/gemini-3.5-flash-lite"
+
+
+def test_web_search_uses_serpapi_then_falls_back_to_ddgs(monkeypatch: pytest.MonkeyPatch):
+    retriever = _make_local_retriever()
+    trace_log: List[ToolTrace] = []
+    url_store: List[str] = []
+
+    class FallbackDDGS:
+        def text(self, query: str, max_results: int = 5):
+            return [
+                {
+                    "title": "DuckDuckGo Fallback",
+                    "href": "https://ddg.example/pajak-umkm",
+                    "body": "Hasil cadangan DuckDuckGo.",
+                }
+            ]
+
+    monkeypatch.setattr(agent_module, "DDGS", FallbackDDGS)
+
+    tools_ok = build_umkm_tools(
+        retriever=retriever,
+        trace_log=trace_log,
+        url_store=url_store,
+        serpapi_search_fn=lambda q: {
+            "organic_results": [
+                {
+                    "title": "DJP PMK 37 2025",
+                    "link": "https://pajak.go.id/berita/pmk37",
+                    "snippet": "Aturan resmi PPh 22 marketplace.",
+                }
+            ]
+        },
+    )
+    out_ok = {t.name: t for t in tools_ok}["web_search"].invoke({"query": "PMK 37 2025"})
+    assert "DJP PMK 37 2025" in out_ok
+    assert "https://pajak.go.id/berita/pmk37" in url_store
+
+    def failing_serp(q: str) -> dict:
+        raise RuntimeError("SerpAPI network failure")
+
+    tools_fb = build_umkm_tools(
+        retriever=retriever,
+        trace_log=trace_log,
+        url_store=url_store,
+        serpapi_search_fn=failing_serp,
+    )
+    out_fb = {t.name: t for t in tools_fb}["web_search"].invoke({"query": "PMK 37 2025"})
+    assert "DuckDuckGo Fallback" in out_fb
+    assert "https://ddg.example/pajak-umkm" in url_store
+
+
+def test_google_search_serpapi_handles_missing_key_or_package(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
+    res_no_key = agent_module.google_search_serpapi("umkm pajak")
+    assert res_no_key.startswith("SEARCH_FAILED:")
+    assert "SERPAPI_API_KEY" in res_no_key
+
+    res_missing_pkg = agent_module.google_search_serpapi("umkm pajak", api_key="serp-test-key")
+    assert res_missing_pkg.startswith("SEARCH_FAILED:")
