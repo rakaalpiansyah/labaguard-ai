@@ -1,6 +1,5 @@
 import hashlib
 import html
-import json
 import os
 from pathlib import Path
 import tempfile
@@ -11,11 +10,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
-import pandas as pd
 import streamlit as st
 
-import src.evaluator as evaluator
-from src.agent import DEFAULT_MODEL_NAME, DEFAULT_PROVIDER, PROVIDER_MODELS, LabaGuardAgent
+from src.agent import DEFAULT_MODEL_NAME, LabaGuardAgent, _select_relevant_chunks
 from src.profit_engine import (
     CHANNEL_PRESETS,
     MarketplaceProfitInput,
@@ -29,23 +26,21 @@ from src.rag_engine import HybridRAGRetriever
 PROJECT_ROOT = Path(__file__).resolve().parent
 KB_DIR = PROJECT_ROOT / "data" / "knowledge_base"
 FAISS_INDEX_DIR = PROJECT_ROOT / "data" / "faiss_umkm_index"
-DATASET_V2_PATH = PROJECT_ROOT / "data" / "eval_dataset_v2.json"
 
-
-def _get_results_dir() -> Path:
-    override = os.environ.get("LABAGUARD_RESULTS_DIR", "").strip()
-    return Path(override) if override else (PROJECT_ROOT / "results")
-
-MODE_OPTIONS: Dict[str, str] = {
-    "Agentic RAG + Tools": "agent_tools",
-    "FAISS Vector RAG": "rag_only",
-    "Zero-Shot LLM": "zero_shot",
+SOURCE_DISPLAY_NAMES: Dict[str, str] = {
+    "01_panduan_nib_oss.md": "Panduan NIB & OSS Berbasis Risiko (PP 5/2021 & PP 7/2021)",
+    "02_sertifikasi_halal_bpjph.md": "Panduan Sertifikasi Halal BPJPH & SEHATI",
+    "03_izin_edar_spp_irt.md": "Panduan Izin Edar Pangan SPP-IRT (BPOM)",
+    "04_pajak_umkm_pp20_2026_pmk37_2025.md": "Panduan Pajak UMKM (PP 20/2026 & PMK 37/2025)",
+    "05_strategi_hpp_margin_marketplace.md": "Panduan HPP, Margin Marketplace, & BEP",
 }
-MODE_CODE_TO_LABEL: Dict[str, str] = {v: k for k, v in MODE_OPTIONS.items()}
-PROVIDER_OPTIONS: Dict[str, str] = {
-    "Google Gemini": "gemini",
-    "Groq (Open Models)": "groq",
-}
+
+
+def _format_source_label(source_file: str) -> str:
+    cleaned = str(source_file or "").strip()
+    if not cleaned:
+        return "Dokumen Referensi"
+    return SOURCE_DISPLAY_NAMES.get(cleaned, cleaned)
 
 QUICK_PROMPTS: List[Tuple[str, str]] = [
     (
@@ -70,12 +65,6 @@ QUICK_PROMPTS: List[Tuple[str, str]] = [
         "sertifikasi halal gratis jalur SEHATI BPJPH untuk produk pangan UMKM?",
     ),
 ]
-
-EVAL_CONFIG_LABELS: Dict[str, str] = {
-    "zero_shot": "Baseline Zero-Shot LLM",
-    "rag_only": "FAISS Vector RAG",
-    "agent_tools": "LabaGuard Agentic RAG + Tools",
-}
 
 DEFAULT_PRESET_NAME = "Marketplace + Program Promo"
 
@@ -152,16 +141,6 @@ def _get_session_retriever(api_key: str) -> HybridRAGRetriever:
 
 
 def _init_session_state() -> None:
-    st.session_state.setdefault("llm_provider_label", "Google Gemini")
-    st.session_state.setdefault("llm_model_name", DEFAULT_MODEL_NAME)
-    if "gemini_api_key_input" not in st.session_state:
-        st.session_state["gemini_api_key_input"] = os.getenv("GEMINI_API_KEY", "").strip()
-    if "groq_api_key_input" not in st.session_state:
-        st.session_state["groq_api_key_input"] = os.getenv("GROQ_API_KEY", "").strip()
-    if "serpapi_api_key_input" not in st.session_state:
-        st.session_state["serpapi_api_key_input"] = os.getenv("SERPAPI_API_KEY", "").strip()
-    if "chat_mode_selector" not in st.session_state:
-        st.session_state["chat_mode_selector"] = "Agentic RAG + Tools"
     if "chat_messages" not in st.session_state:
         st.session_state["chat_messages"] = []
     if "pdf_ingest_results" not in st.session_state:
@@ -852,117 +831,32 @@ summary:focus-visible,
     )
 
 
-def _render_retriever_status(status_slot: Any, retriever: HybridRAGRetriever) -> None:
-    doc_count = len(getattr(retriever, "_documents", []))
-    if retriever.active_backend == "faiss":
-        status_slot.markdown(
-            f'<div class="sidebar-status-box">'
-            f'<strong>Backend Aktif:</strong> FAISS Vector (<span class="mono-num">{doc_count}</span> bagian)<br>'
-            f'<strong>Embedding:</strong> <span class="mono-num">models/gemini-embedding-001</span>'
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        reason_safe = html.escape(
-            retriever.fallback_reason or "Mode retriever lokal TF-IDF aktif."
-        )
-        status_slot.markdown(
-            f'<div class="sidebar-status-box">'
-            f'<strong>Backend Aktif:</strong> TF-IDF Fallback (<span class="mono-num">{doc_count}</span> bagian)<br>'
-            f'<strong>Alasan:</strong> {reason_safe}'
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-
-
-def _render_sidebar(retriever: HybridRAGRetriever) -> Dict[str, str]:
+def _render_sidebar(retriever: HybridRAGRetriever) -> None:
     with st.sidebar:
         st.markdown("### LabaGuard UMKM")
-        st.caption("Asisten regulasi usaha 2025 hingga 2026 dan simulator margin anti-rugi.")
+        st.caption(
+            "Asisten konsultasi regulasi usaha dan simulator perhitungan profit anti-rugi untuk pelaku UMKM."
+        )
         st.divider()
 
-        st.markdown("#### Provider & Model LLM")
-        selected_provider_label = st.selectbox(
-            "Provider LLM",
-            options=list(PROVIDER_OPTIONS.keys()),
-            key="llm_provider_label",
+        st.markdown("#### Cakupan Layanan")
+        st.markdown(
+            '<div class="sidebar-status-box">'
+            "<strong>Topik yang dapat dibantu:</strong><br>"
+            "• Hitung laba bersih, potongan admin, & batas diskon aman<br>"
+            "• Aturan pajak UMKM (PMK 37/2025 & PP 20/2026)<br>"
+            "• Panduan NIB OSS, Sertifikasi Halal BPJPH, & SPP-IRT"
+            "</div>",
+            unsafe_allow_html=True,
         )
-        selected_provider = PROVIDER_OPTIONS[selected_provider_label]
-        model_choices = PROVIDER_MODELS[selected_provider]
-        if st.session_state.get("llm_model_name") not in model_choices:
-            st.session_state["llm_model_name"] = model_choices[0]
-        selected_model = st.selectbox(
-            "Model LLM",
-            options=model_choices,
-            key="llm_model_name",
-        )
-
-        st.markdown("#### Kunci API")
-        st.text_input(
-            "Google Gemini API Key",
-            type="password",
-            key="gemini_api_key_input",
-            help="Mengaktifkan LLM Gemini dan vector embedding FAISS (models/gemini-embedding-001).",
-        )
-        gemini_key = st.session_state.get("gemini_api_key_input", "").strip()
-
-        if selected_provider == "groq":
-            st.text_input(
-                "Groq API Key",
-                type="password",
-                key="groq_api_key_input",
-                help="Diperlukan saat memilih provider Groq (Open Models).",
-            )
-        groq_key = st.session_state.get("groq_api_key_input", "").strip()
-
-        with st.expander("Kunci Opsional (SerpAPI Google Search)"):
-            st.text_input(
-                "SerpAPI Key (Opsional)",
-                type="password",
-                key="serpapi_api_key_input",
-                help="Opsional: aktifkan Google Search via SerpAPI; kosongkan untuk fallback DuckDuckGo.",
-            )
-        serpapi_key = st.session_state.get("serpapi_api_key_input", "").strip()
-
-        active_llm_key = gemini_key if selected_provider == "gemini" else groq_key
-        active_key_env = "GEMINI_API_KEY" if selected_provider == "gemini" else "GROQ_API_KEY"
-        if active_llm_key:
-            st.markdown(
-                f'<div class="sidebar-status-box">'
-                f'<strong>Status API Key:</strong> Tersambung ke '
-                f'<code>{html.escape(selected_provider)}</code> '
-                f'(<code>{html.escape(selected_model)}</code>)'
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-        else:
-            st.warning(
-                f"{active_key_env} belum diisi. Tab Simulator Profit dan pencarian dokumen lokal "
-                "tetap berjalan penuh, sementara sintesis jawaban AI menunggu API key."
-            )
 
         st.divider()
-        st.markdown("#### Mode Perbandingan Chat")
-        selected_mode_label = st.radio(
-            "Mode Percakapan AI",
-            options=list(MODE_OPTIONS.keys()),
-            key="chat_mode_selector",
-            help="Bandingkan Agentic RAG + 4 Tool terhadap FAISS Vector RAG dan Zero-Shot LLM.",
-        )
-        selected_mode_code = MODE_OPTIONS[selected_mode_label]
-
-        st.divider()
-        st.markdown("#### Status Backend Retriever")
-        retriever_status_slot = st.empty()
-        _render_retriever_status(retriever_status_slot, retriever)
-
-        st.divider()
-        st.markdown("#### Tambah Dokumen PDF (PyMuPDF)")
+        st.markdown("#### Dokumen Toko & Regulasi (PDF)")
         uploaded_pdf = st.file_uploader(
-            "Unggah Dokumen PDF Tambahan",
+            "Unggah Dokumen PDF",
             type=["pdf"],
             key="pdf_uploader",
-            help="Ekstrak PDF aturan pajak, tarif marketplace, atau SOP usaha ke indeks sesi aktif.",
+            help="Unggah PDF daftar tarif marketplace, SOP, atau aturan usaha agar asisten dapat merujuk dokumen toko Anda.",
         )
         if uploaded_pdf is not None:
             raw_bytes = uploaded_pdf.getvalue()
@@ -973,16 +867,15 @@ def _render_sidebar(retriever: HybridRAGRetriever) -> Dict[str, str]:
             )
             ingest_log: Dict[Any, Dict[str, Any]] = st.session_state["pdf_ingest_results"]
             if file_sig not in ingest_log:
-                safe_name = Path(uploaded_pdf.name).name or "dokumen_pengguna.pdf"
+                safe_name = Path(uploaded_pdf.name).name or "dokumen_toko.pdf"
                 try:
                     with tempfile.TemporaryDirectory() as tmp_dir:
                         temp_path = Path(tmp_dir) / safe_name
                         temp_path.write_bytes(raw_bytes)
-                        added_count = retriever.add_pdf(temp_path)
+                        retriever.add_pdf(temp_path)
                     ingest_log[file_sig] = {
                         "status": "ok",
                         "name": safe_name,
-                        "chunks": added_count,
                     }
                 except ValueError as exc:
                     ingest_log[file_sig] = {
@@ -990,18 +883,17 @@ def _render_sidebar(retriever: HybridRAGRetriever) -> Dict[str, str]:
                         "name": safe_name,
                         "message": str(exc),
                     }
-                except Exception as exc:
+                except Exception:
                     ingest_log[file_sig] = {
                         "status": "error",
                         "name": safe_name,
-                        "message": f"Gagal memproses PDF: {exc}",
+                        "message": "Dokumen PDF tidak dapat dibaca. Pastikan PDF berisi teks, bukan hasil pindai gambar.",
                     }
-                _render_retriever_status(retriever_status_slot, retriever)
 
             outcome = ingest_log[file_sig]
             if outcome["status"] == "ok":
                 st.success(
-                    f"{outcome['name']}: {outcome['chunks']} bagian berhasil ditambahkan ke indeks RAG."
+                    f"{outcome['name']} berhasil dimuat dan siap dirujuk dalam konsultasi."
                 )
             else:
                 st.error(f"{outcome['name']}: {outcome['message']}")
@@ -1011,78 +903,60 @@ def _render_sidebar(retriever: HybridRAGRetriever) -> Dict[str, str]:
         ]
         if ingested_ok:
             st.caption(
-                "PDF terindeks di sesi ini: "
-                + ", ".join(f"{item['name']} ({item['chunks']} bagian)" for item in ingested_ok)
+                "Dokumen toko aktif: "
+                + ", ".join(item["name"] for item in ingested_ok)
             )
 
         st.divider()
-        if st.button("Reset Percakapan", key="reset_chat_btn", width="stretch"):
+        if st.button("Mulai Percakapan Baru", key="reset_chat_btn", width="stretch"):
             st.session_state["chat_messages"] = []
             st.rerun()
-
-    return {
-        "provider": selected_provider,
-        "model_name": selected_model,
-        "gemini_api_key": gemini_key,
-        "active_api_key": active_llm_key,
-        "serpapi_key": serpapi_key,
-        "mode_code": selected_mode_code,
-    }
-
-
-def _render_tool_traces_expander(traces: List[Dict[str, Any]]) -> None:
-    if not traces:
-        return
-    with st.expander(f"Jejak Tool & Bukti Perhitungan ({len(traces)} pemanggilan)"):
-        for idx, trace in enumerate(traces, start=1):
-            t_name = html.escape(str(trace.get("tool_name", "")))
-            args_json = html.escape(
-                json.dumps(trace.get("args", {}), ensure_ascii=False, indent=2)
-            )
-            preview = html.escape(str(trace.get("output_preview", "")))
-            st.markdown(
-                f'<div class="trace-box">'
-                f'<strong>[{idx}] Tool:</strong> <code>{t_name}</code><br>'
-                f'<strong>Parameter:</strong><pre style="margin:0.35rem 0;">{args_json}</pre>'
-                f'<strong>Ringkasan Output:</strong><div style="margin-top:0.25rem;">{preview}</div>'
-                f"</div>",
-                unsafe_allow_html=True,
-            )
 
 
 def _render_citations_expander(
     chunks: List[Dict[str, Any]],
     citations: List[str],
 ) -> None:
-    if not chunks and not citations:
+    seen_chunks = set()
+    clean_chunks: List[Dict[str, Any]] = []
+    for chunk in chunks:
+        label = _format_source_label(str(chunk.get("source_file", "")))
+        sec = str(chunk.get("section_title", "Umum")).strip()
+        key = (label, sec)
+        if key not in seen_chunks:
+            seen_chunks.add(key)
+            clean_chunks.append({"label": label, "section": sec, "content": str(chunk.get("content", ""))})
+
+    url_citations = [
+        str(cit).strip()
+        for cit in citations
+        if str(cit).strip().startswith(("http://", "https://"))
+    ]
+    total_items = len(clean_chunks) + len(url_citations)
+    if total_items == 0:
         return
-    count_label = len(chunks) if chunks else len(citations)
-    with st.expander(f"Sumber Rujukan Dokumen ({count_label} sumber)"):
-        for chunk in chunks:
-            src = html.escape(str(chunk.get("source_file", "unknown")))
-            sec = html.escape(str(chunk.get("section_title", "Umum")))
-            backend = html.escape(str(chunk.get("backend", "tfidf")))
-            score = float(chunk.get("score", 0.0))
-            excerpt = html.escape(str(chunk.get("content", ""))[:420])
+
+    with st.expander(f"Sumber Rujukan ({total_items})"):
+        for item in clean_chunks:
+            label_safe = html.escape(item["label"])
+            sec_safe = html.escape(item["section"])
+            excerpt_raw = item["content"].strip()
+            excerpt_short = excerpt_raw[:320] + ("..." if len(excerpt_raw) > 320 else "")
+            excerpt_safe = html.escape(excerpt_short)
             st.markdown(
                 f'<div class="citation-box">'
-                f'<strong>{src}</strong> | Bagian: <em>{sec}</em> | '
-                f'Skor: <span class="mono-num">{score:.4f}</span> ({backend})<br>'
-                f'<div style="margin-top:0.35rem; color:#475551;">{excerpt}...</div>'
+                f"<strong>{label_safe}</strong> | Bagian: <em>{sec_safe}</em><br>"
+                f'<div style="margin-top:0.35rem; color:#475551;">{excerpt_safe}</div>'
                 f"</div>",
                 unsafe_allow_html=True,
             )
-        if citations:
-            st.markdown("**Daftar Sitasi Terverifikasi:**")
-            for cit in citations:
-                st.markdown(f"- `{cit}`")
+        if url_citations:
+            st.markdown("**Tautan Resmi Terkait:**")
+            for url in url_citations:
+                st.markdown(f"- [{url}]({url})")
 
 
-def _render_single_chat_message(
-    msg: Dict[str, Any],
-    retriever: HybridRAGRetriever,
-    selected_mode_code: str,
-) -> None:
+def _render_single_chat_message(msg: Dict[str, Any]) -> None:
     role = msg.get("role", "assistant")
     with st.chat_message(role):
         if role == "assistant":
@@ -1090,20 +964,13 @@ def _render_single_chat_message(
                 st.warning(msg["warning"])
             if msg.get("error"):
                 st.error(
-                    f"Terjadi kendala saat memanggil model AI: {msg['error']}. "
-                    "Periksa kunci GEMINI_API_KEY atau kuota API di sidebar."
+                    "Maaf, layanan konsultasi AI sedang mengalami kendala sementara. "
+                    "Silakan coba beberapa saat lagi atau gunakan Simulator Harga & Anti-Rugi."
                 )
             st.markdown(msg.get("content", ""))
-
-            _render_tool_traces_expander(msg.get("tool_traces", []))
             _render_citations_expander(
                 msg.get("retrieved_chunks", []),
                 msg.get("citations", []),
-            )
-            latency_val = float(msg.get("latency", 0.0) or 0.0)
-            mode_tag = msg.get("mode", selected_mode_code)
-            st.caption(
-                f"Mode: {mode_tag} | Retriever: {retriever.active_backend} | Latensi: {latency_val:.3f} detik"
             )
         else:
             st.markdown(msg.get("content", ""))
@@ -1111,22 +978,16 @@ def _render_single_chat_message(
 
 def _render_chat_tab(
     retriever: HybridRAGRetriever,
-    sidebar_cfg: Dict[str, str],
+    gemini_api_key: str,
+    serpapi_key: str,
 ) -> None:
-    effective_api_key = sidebar_cfg.get("active_api_key", "")
-    selected_mode_code = sidebar_cfg.get("mode_code", "agent_tools")
-    provider = sidebar_cfg.get("provider", DEFAULT_PROVIDER)
-    model_name = sidebar_cfg.get("model_name", DEFAULT_MODEL_NAME)
-    serpapi_key = sidebar_cfg.get("serpapi_key", "")
-    active_key_env = "GROQ_API_KEY" if provider == "groq" else "GEMINI_API_KEY"
-
-    st.markdown("### Asisten Chat Agent")
+    st.markdown("### Konsultasi AI UMKM")
     st.caption(
-        "Konsultasi perizinan (NIB OSS, Halal BPJPH, SPP-IRT), pajak UMKM terbaru "
-        "(PMK 37/2025 dan PP 20/2026), serta perhitungan profit marketplace berbasis tool deterministik."
+        "Tanyakan perizinan usaha (NIB OSS, Halal BPJPH, SPP-IRT), aturan pajak terbaru "
+        "(PMK 37/2025 dan PP 20/2026), isi dokumen PDF toko Anda, atau hitungan harga aman."
     )
 
-    st.markdown("**Pertanyaan Cepat Siap Uji**")
+    st.markdown("**Pertanyaan Cepat Siap Pakai**")
     qp_row1 = st.columns(2)
     qp_row2 = st.columns(2)
     qp_slots = [qp_row1[0], qp_row1[1], qp_row2[0], qp_row2[1]]
@@ -1140,7 +1001,7 @@ def _render_chat_tab(
     # Create chat feed container before st.chat_input so messages and empty state render above the input box
     chat_container = st.container()
     chat_input_val = st.chat_input(
-        "Tanyakan simulasi profit marketplace, PMK 37/2025, PP 20/2026, NIB, atau halal SEHATI...",
+        "Tanyakan aturan pajak UMKM, NIB, halal SEHATI, dokumen toko, atau simulasi harga aman...",
         key="main_chat_input",
     )
     active_query = chat_input_val or triggered_prompt
@@ -1156,77 +1017,54 @@ def _render_chat_tab(
             st.session_state["chat_messages"].append({"role": "user", "content": clean_query})
 
             for msg in st.session_state["chat_messages"]:
-                _render_single_chat_message(msg, retriever, selected_mode_code)
+                _render_single_chat_message(msg)
 
-            if not effective_api_key:
-                retrieved_local = (
-                    retriever.retrieve(clean_query, top_k=3)
-                    if selected_mode_code in ("agent_tools", "rag_only")
-                    else []
-                )
+            if not gemini_api_key:
+                retrieved_local = _select_relevant_chunks(retriever.retrieve(clean_query, top_k=3))
                 local_chunks_payload = [
                     {
                         "source_file": c.source_file,
                         "section_title": c.section_title,
-                        "score": c.score,
-                        "backend": c.backend,
                         "content": c.content,
                     }
                     for c in retrieved_local
                 ]
-                local_citations = list(
-                    dict.fromkeys(f"{c.source_file} ({c.section_title})" for c in retrieved_local)
-                )
                 fallback_msg = (
-                    f"{active_key_env} belum diisi di sidebar, sehingga model bahasa belum aktif. "
+                    "Layanan konsultasi AI sedang tidak aktif sementara. "
                     + (
-                        "Berikut cuplikan dokumen regulasi lokal yang ditemukan oleh retriever:"
+                        "Berikut cuplikan dokumen panduan resmi yang relevan dengan pertanyaan Anda:"
                         if local_chunks_payload
-                        else f"Masukkan {active_key_env} untuk menjalankan mode Zero-Shot, atau gunakan Tab Simulator Harga & Anti-Rugi secara offline."
+                        else "Anda tetap dapat menggunakan tab Simulator Harga & Anti-Rugi secara penuh."
                     )
                 )
                 assistant_msg: Dict[str, Any] = {
                     "role": "assistant",
                     "content": fallback_msg,
-                    "mode": f"{selected_mode_code}_offline_fallback",
-                    "latency": 0.0,
-                    "tool_traces": [],
                     "retrieved_chunks": local_chunks_payload,
-                    "citations": local_citations,
-                    "warning": f"{active_key_env} belum diisi. Masukkan API key di sidebar untuk mengaktifkan generasi jawaban AI.",
+                    "citations": [],
+                    "warning": "Layanan AI belum aktif pada server saat ini. Simulator Harga & Anti-Rugi tetap tersedia penuh.",
                     "error": None,
                 }
             else:
                 agent = LabaGuardAgent(
                     retriever=retriever,
-                    api_key=effective_api_key,
-                    model_name=model_name,
-                    provider=provider,  # type: ignore[arg-type]
+                    api_key=gemini_api_key,
+                    model_name=DEFAULT_MODEL_NAME,
+                    provider="gemini",
                     serpapi_key=serpapi_key or None,
                 )
-                mode_label = MODE_CODE_TO_LABEL.get(selected_mode_code, selected_mode_code)
-                with st.spinner(f"Memproses pertanyaan pada mode {mode_label}..."):
+                with st.spinner("Menyiapkan jawaban..."):
                     resp = agent.ask(
                         clean_query,
                         chat_history=history_payload,
-                        mode=selected_mode_code,  # type: ignore[arg-type]
+                        mode="auto",
                         top_k=3,
                     )
 
-                traces_payload = [
-                    {
-                        "tool_name": t.tool_name,
-                        "args": t.args,
-                        "output_preview": t.output_preview,
-                    }
-                    for t in resp.tool_traces
-                ]
                 chunks_payload = [
                     {
                         "source_file": c.source_file,
                         "section_title": c.section_title,
-                        "score": c.score,
-                        "backend": c.backend,
                         "content": c.content,
                     }
                     for c in resp.retrieved_chunks
@@ -1234,9 +1072,6 @@ def _render_chat_tab(
                 assistant_msg = {
                     "role": "assistant",
                     "content": resp.answer,
-                    "mode": resp.mode,
-                    "latency": resp.latency_seconds,
-                    "tool_traces": traces_payload,
                     "retrieved_chunks": chunks_payload,
                     "citations": resp.citations,
                     "warning": None,
@@ -1244,47 +1079,35 @@ def _render_chat_tab(
                 }
 
             st.session_state["chat_messages"].append(assistant_msg)
-            _render_single_chat_message(assistant_msg, retriever, selected_mode_code)
+            _render_single_chat_message(assistant_msg)
             return
 
         messages = st.session_state.get("chat_messages", [])
         if not messages:
-            mode_name = MODE_CODE_TO_LABEL.get(selected_mode_code, selected_mode_code)
-            backend_label = (
-                "FAISS Vector"
-                if retriever.active_backend == "faiss"
-                else "TF-IDF Fallback"
-            )
             st.markdown(
-                f'<div class="empty-state-box">'
-                f'<div class="empty-state-title">Siap Memulai Konsultasi LabaGuard UMKM</div>'
-                f'<p class="empty-state-body">'
-                f'Mode aktif saat ini: <strong>{html.escape(mode_name)}</strong> dengan retriever '
-                f'<strong>{backend_label}</strong>. Pilih salah satu tombol Pertanyaan Cepat di atas '
-                f'atau tulis pertanyaan Anda pada kolom pesan di bawah.'
-                f"</p></div>",
+                '<div class="empty-state-box">'
+                '<div class="empty-state-title">Siap Membantu Bisnis UMKM Anda</div>'
+                '<p class="empty-state-body">'
+                "Pilih salah satu topik cepat di atas atau tulis pertanyaan Anda pada kolom di bawah. "
+                "Anda juga dapat mengunggah file PDF aturan atau tarif toko melalui panel di samping."
+                "</p></div>",
                 unsafe_allow_html=True,
             )
             return
 
         for msg in messages:
-            _render_single_chat_message(msg, retriever, selected_mode_code)
+            _render_single_chat_message(msg)
 
 
 def _render_simulator_tab(
     retriever: HybridRAGRetriever,
-    sidebar_cfg: Dict[str, str],
+    gemini_api_key: str,
+    serpapi_key: str,
 ) -> None:
-    effective_api_key = sidebar_cfg.get("active_api_key", "")
-    provider = sidebar_cfg.get("provider", DEFAULT_PROVIDER)
-    model_name = sidebar_cfg.get("model_name", DEFAULT_MODEL_NAME)
-    serpapi_key = sidebar_cfg.get("serpapi_key", "")
-    active_key_env = "GROQ_API_KEY" if provider == "groq" else "GEMINI_API_KEY"
-
     st.markdown("### Simulator Harga & Anti-Rugi Marketplace")
     st.caption(
         "Seluruh perhitungan potongan, pajak PPh Pasal 22 (PMK 37/2025), harga minimal anti-rugi, "
-        "batas diskon aman, dan BEP bulanan dihitung secara deterministik oleh Python."
+        "batas diskon aman, dan BEP bulanan dihitung secara presisi."
     )
 
     col_input, col_output = st.columns([1.05, 1.25], gap="large")
@@ -1527,32 +1350,27 @@ def _render_simulator_tab(
             type="primary",
             width="stretch",
         ):
-            if not effective_api_key:
+            if not gemini_api_key:
                 st.session_state["sim_ai_analysis"] = {
                     "sig": input_sig,
                     "missing_key": True,
-                    "key_env": active_key_env,
-                    "model_name": model_name,
                     "context": format_profit_context(res),
                 }
             else:
                 agent = LabaGuardAgent(
                     retriever=retriever,
-                    api_key=effective_api_key,
-                    model_name=model_name,
-                    provider=provider,  # type: ignore[arg-type]
+                    api_key=gemini_api_key,
+                    model_name=DEFAULT_MODEL_NAME,
+                    provider="gemini",
                     serpapi_key=serpapi_key or None,
                 )
-                with st.spinner(f"Menyusun rekomendasi strategi margin dan harga bersama {provider} ({model_name})..."):
+                with st.spinner("Menyusun rekomendasi strategi harga dan margin..."):
                     analysis_resp = agent.analyze_profit(res)
                 st.session_state["sim_ai_analysis"] = {
                     "sig": input_sig,
                     "missing_key": False,
-                    "key_env": active_key_env,
-                    "model_name": model_name,
                     "answer": analysis_resp.answer,
                     "error": analysis_resp.error,
-                    "latency": analysis_resp.latency_seconds,
                     "context": format_profit_context(res),
                 }
 
@@ -1560,204 +1378,20 @@ def _render_simulator_tab(
         if saved_analysis and saved_analysis.get("sig") == input_sig:
             if saved_analysis.get("missing_key"):
                 st.warning(
-                    f"{saved_analysis.get('key_env', active_key_env)} belum diisi di sidebar. "
-                    "Berikut ringkasan hasil deterministik yang siap Anda salin:"
+                    "Layanan analisis strategi AI sedang tidak aktif sementara. "
+                    "Berikut ringkasan hasil simulasi yang dapat Anda simpan:"
                 )
                 st.code(saved_analysis["context"], language="text")
             elif saved_analysis.get("error"):
-                st.error(f"Gagal menyusun analisis AI: {saved_analysis['error']}")
+                st.error(
+                    "Maaf, analisis strategi AI sedang mengalami kendala sementara. "
+                    "Berikut ringkasan hasil simulasi yang tetap dapat Anda gunakan:"
+                )
                 st.code(saved_analysis["context"], language="text")
             else:
                 st.markdown("##### Rekomendasi Strategi AI")
                 with st.container(border=True):
                     st.markdown(saved_analysis.get("answer", ""))
-                st.caption(
-                    f"Model: {saved_analysis.get('model_name', model_name)} | "
-                    f"Latensi analisis: {saved_analysis.get('latency', 0.0):.3f} detik"
-                )
-
-
-def _summarize_dataset_structure() -> Tuple[int, Dict[str, int]]:
-    if not DATASET_V2_PATH.exists():
-        return 0, {}
-    try:
-        items = json.loads(DATASET_V2_PATH.read_text(encoding="utf-8"))
-        if not isinstance(items, list):
-            return 0, {}
-        counts: Dict[str, int] = {}
-        for item in items:
-            cat = str(item.get("category", "LAINNYA"))
-            counts[cat] = counts.get(cat, 0) + 1
-        return len(items), counts
-    except Exception:
-        return 0, {}
-
-
-def _render_evaluation_tab() -> None:
-    st.markdown("### Lab Evaluasi & Bukti Ilmiah")
-    st.caption(
-        "Menampilkan hasil pengujian empiris nyata dari results/eval_results.json tanpa angka buatan."
-    )
-
-    results_dir = _get_results_dir()
-    eval_results = evaluator.load_evaluation_results(results_dir / "eval_results.json")
-    summary_by_mode = eval_results.get("summary_by_mode") if isinstance(eval_results, dict) else None
-
-    if eval_results is None or not isinstance(summary_by_mode, dict) or not summary_by_mode:
-        total_q, cat_counts = _summarize_dataset_structure()
-        st.markdown(
-            '<div class="empty-state-box">'
-            '<div class="empty-state-title">Hasil Evaluasi Live Belum Tersedia</div>'
-            '<p class="empty-state-body">'
-            'File <code>results/eval_results.json</code> belum ditemukan di direktori kerja. '
-            'Aplikasi tidak menampilkan angka evaluasi buatan. Jalankan evaluasi live terlebih dahulu '
-            'dengan <code>GEMINI_API_KEY</code> aktif melalui perintah berikut:'
-            "</p></div>",
-            unsafe_allow_html=True,
-        )
-        st.code(
-            "python scripts/run_evaluation.py\npython scripts/generate_poster_charts.py",
-            language="bash",
-        )
-
-        col_cfg, col_met = st.columns(2)
-        with col_cfg:
-            st.markdown("#### 3 Konfigurasi yang Diuji")
-            st.markdown(
-                "- **Baseline Zero-Shot LLM:** `gemini-3.1-flash-lite` tanpa konteks dokumen dan tanpa tool.\n"
-                "- **FAISS Vector RAG:** `gemini-3.1-flash-lite` dengan top-3 konteks dokumen dari indeks FAISS.\n"
-                "- **LabaGuard Agentic RAG + Tools:** `create_agent` dengan 4 tool (`search_umkm_regulations`, "
-                "`calculate_umkm_profit`, `web_search`, `open_url`)."
-            )
-        with col_met:
-            st.markdown("#### Metrik Kuantitatif & Cakupan Dataset")
-            if total_q > 0:
-                cat_summary = ", ".join(f"{k}: {v} soal" for k, v in cat_counts.items())
-                st.markdown(f"- **Dataset Uji:** `{DATASET_V2_PATH.name}` ({total_q} skenario; {cat_summary}).")
-            st.markdown(
-                "- **Retrieval Recall@3 (%):** perbandingan `FAISS Vector` vs `TF-IDF Cosine`.\n"
-                "- **Fact Coverage Score (0,00 sampai 1,00):** ketepatan fakta hukum wajib.\n"
-                "- **Numerical Accuracy (%):** kesesuaian angka profit dalam toleransi <= 1%.\n"
-                "- **Citation / Groundedness Rate (%):** keterlacakan rujukan sumber resmi.\n"
-                "- **Average Response Latency (detik):** rata-rata waktu respons tiap konfigurasi."
-            )
-
-        offline_path = results_dir / "offline_verification.json"
-        if offline_path.exists():
-            offline_data = evaluator.load_evaluation_results(offline_path)
-            if offline_data is not None:
-                st.divider()
-                st.markdown("#### Verifikasi Komponen Lokal (Non-Benchmark API LLM)")
-                st.info(
-                    "Data di bawah berasal dari results/offline_verification.json (pengujian komponen lokal, "
-                    "bukan hasil benchmark live API LLM 3-konfigurasi)."
-                )
-                st.json(offline_data)
-        return
-
-    raw_metadata = eval_results.get("metadata")
-    metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
-    evaluated_samples_safe = html.escape(str(eval_results.get("evaluated_samples", 0)))
-    st.markdown(
-        f'<div class="surface-card">'
-        f'<strong>Model:</strong> <code>{html.escape(str(metadata.get("model_name", DEFAULT_MODEL_NAME)))}</code> | '
-        f'<strong>Jumlah Skenario:</strong> <span class="mono-num">{evaluated_samples_safe}</span> | '
-        f'<strong>Backend Retriever:</strong> <code>{html.escape(str(metadata.get("retriever_backend", "-")))}</code> | '
-        f'<strong>Dataset:</strong> <code>{html.escape(str(metadata.get("dataset_path", "data/eval_dataset_v2.json")))}</code>'
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-
-    summary_by_mode = eval_results["summary_by_mode"]
-    summary_rows: List[Dict[str, Any]] = []
-    for mode_code in ("zero_shot", "rag_only", "agent_tools"):
-        if mode_code not in summary_by_mode:
-            continue
-        stats = summary_by_mode[mode_code]
-        summary_rows.append(
-            {
-                "Konfigurasi": EVAL_CONFIG_LABELS.get(mode_code, mode_code),
-                "Overall Score (%)": round(float(stats.get("overall_score_pct", 0.0)), 2),
-                "Fact Coverage Regulasi 2025-2026": round(
-                    float(stats.get("fact_coverage_regulasi_2025_2026", 0.0)), 4
-                ),
-                "Fact Coverage Legalitas": round(
-                    float(stats.get("fact_coverage_legalitas", 0.0)), 4
-                ),
-                "Numerical Accuracy (%)": round(
-                    float(stats.get("numerical_accuracy_pct", 0.0)), 2
-                ),
-                "Citation Rate (%)": round(float(stats.get("citation_rate_pct", 0.0)), 2),
-                "Avg Latency (s)": round(float(stats.get("avg_latency_seconds", 0.0)), 3),
-            }
-        )
-
-    st.markdown("#### Perbandingan Metrik 3 Konfigurasi")
-    st.dataframe(pd.DataFrame(summary_rows), width="stretch", hide_index=True)
-
-    retrieval_comp = eval_results.get("retrieval_comparison", {})
-    if isinstance(retrieval_comp, dict) and retrieval_comp:
-        ret_rows = []
-        for backend_key, ret_stats in retrieval_comp.items():
-            if not isinstance(ret_stats, dict):
-                continue
-            ret_rows.append(
-                {
-                    "Retriever": backend_key.upper(),
-                    "Total Soal Regulasi/Legalitas": ret_stats.get("total_questions", 0),
-                    "Hits (@3)": ret_stats.get("hits", 0),
-                    "Recall@3 (%)": round(float(ret_stats.get("recall_at_3_pct", 0.0)), 2),
-                }
-            )
-        if ret_rows:
-            st.markdown("#### Perbandingan Akurasi Retrieval (`Recall@3`)")
-            st.dataframe(pd.DataFrame(ret_rows), width="stretch", hide_index=True)
-
-    acc_chart = results_dir / "chart_accuracy_comparison.png"
-    trd_chart = results_dir / "chart_tradeoff_latency.png"
-    if acc_chart.exists() or trd_chart.exists():
-        st.markdown("#### Grafik Bukti Empiris")
-        ch_c1, ch_c2 = st.columns(2)
-        with ch_c1:
-            if acc_chart.exists():
-                st.image(
-                    str(acc_chart),
-                    caption="Perbandingan Akurasi Faktual dan Numerik Antar Konfigurasi",
-                    width="stretch",
-                    alt="Grafik batang perbandingan akurasi regulasi, legalitas, dan numerik antar tiga konfigurasi.",
-                )
-        with ch_c2:
-            if trd_chart.exists():
-                st.image(
-                    str(trd_chart),
-                    caption="Trade-Off Akurasi Gabungan terhadap Latensi Respons",
-                    width="stretch",
-                    alt="Grafik scatter trade-off antara rata-rata latensi respons dan skor akurasi gabungan.",
-                )
-    else:
-        st.info(
-            "Grafik evaluasi belum dibuat. Jalankan `python scripts/generate_poster_charts.py` "
-            "untuk membuat gambar grafik dari results/eval_results.json."
-        )
-
-    records = eval_results.get("records", [])
-    if isinstance(records, list) and records:
-        with st.expander(f"Rincian Per Skenario Uji ({len(records)} soal)"):
-            rec_rows = []
-            for rec in records:
-                modes_info = rec.get("modes", {})
-                rec_rows.append(
-                    {
-                        "ID": rec.get("id"),
-                        "Kategori": rec.get("category"),
-                        "Pertanyaan": str(rec.get("question", ""))[:90],
-                        "Sumber Harapan": rec.get("expected_source", ""),
-                        "Latensi Agentic (s)": modes_info.get("agent_tools", {}).get(
-                            "latency_seconds", None
-                        ),
-                    }
-                )
-            st.dataframe(pd.DataFrame(rec_rows), width="stretch", hide_index=True)
 
 
 def main() -> None:
@@ -1770,39 +1404,33 @@ def main() -> None:
     _init_session_state()
     _render_styles()
 
-    initial_key = st.session_state.get("gemini_api_key_input", "").strip()
-    retriever = _get_session_retriever(initial_key)
-    sidebar_cfg = _render_sidebar(retriever)
-    gemini_key = sidebar_cfg.get("gemini_api_key", "")
-    if gemini_key != initial_key:
-        retriever = _get_session_retriever(gemini_key)
+    gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    serpapi_key = os.getenv("SERPAPI_API_KEY", "").strip()
+    retriever = _get_session_retriever(gemini_api_key)
+    _render_sidebar(retriever)
 
     st.markdown(
         '<div class="app-masthead">'
         '<h1 class="app-title">LabaGuard UMKM</h1>'
         '<p class="app-subtitle">'
-        "Asisten AI Agentic RAG untuk kepatuhan regulasi UMKM 2025 hingga 2026 serta "
-        "simulator perhitungan profit marketplace anti-rugi."
+        "Asisten konsultasi regulasi usaha 2025 hingga 2026 serta simulator harga jual "
+        "anti-rugi untuk pelaku UMKM Indonesia."
         "</p></div>",
         unsafe_allow_html=True,
     )
 
-    tab_chat, tab_sim, tab_eval = st.tabs(
+    tab_chat, tab_sim = st.tabs(
         [
-            "Asisten Chat Agent",
+            "Konsultasi AI",
             "Simulator Harga & Anti-Rugi",
-            "Lab Evaluasi & Bukti Ilmiah",
         ]
     )
 
     with tab_chat:
-        _render_chat_tab(retriever, sidebar_cfg)
+        _render_chat_tab(retriever, gemini_api_key, serpapi_key)
 
     with tab_sim:
-        _render_simulator_tab(retriever, sidebar_cfg)
-
-    with tab_eval:
-        _render_evaluation_tab()
+        _render_simulator_tab(retriever, gemini_api_key, serpapi_key)
 
 
 if __name__ == "__main__":

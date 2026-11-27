@@ -158,19 +158,21 @@ PROJECT_SUMMARY_TEXT = (
     "yang dirancang untuk mengatasi risiko kerugian tersembunyi akibat potongan berlapis marketplace "
     "serta kesenjangan literasi regulasi usaha periode 2025 hingga 2026 bagi pelaku UMKM ritel, "
     "kuliner kemasan, dan penjual daring. Aplikasi ini menggabungkan tiga kemampuan inti: pertama, "
-    "arsitektur Agentic RAG melalui LangChain create_agent yang mendukung multi-provider LLM "
-    "(Google Gemini gemini-3.1-flash-lite dan models/gemini-3.5-flash-lite, serta Groq open models "
-    "seperti openai/gpt-oss-120b) beserta empat tool khusus; kedua, mesin perhitungan deterministik "
-    "Python (src/profit_engine.py) untuk menghitung HPP, potongan admin dan promo, PPh Pasal 22 "
-    "0,5% (PMK Nomor 37 Tahun 2025), harga minimal anti-rugi, batas diskon aman, dan BEP bulanan "
-    "tanpa halusinasi aritmetika; ketiga, sistem retrieval hibrida (FAISS Vector dengan embedding "
-    "models/gemini-embedding-001 dan fallback otomatis TF-IDF lokal) atas 5 dokumen kurasi regulasi "
-    "(NIB OSS, Halal BPJPH SEHATI, SPP-IRT, PP Nomor 20 Tahun 2026, PMK Nomor 37 Tahun 2025, dan "
-    "strategi HPP), ditambah unggah PDF sesi pengguna berbasis PyMuPDF serta pencarian web via "
-    "SerpAPI atau DuckDuckGo. Antarmuka dikembangkan menggunakan Streamlit dalam tiga tab terpadu "
-    "(Asisten Chat Agent, Simulator Harga & Anti-Rugi dengan grafik waterfall, dan Lab Evaluasi "
-    "& Bukti Ilmiah) yang siap didemonstrasikan baik secara daring dengan API key maupun luring "
-    "pada modul perhitungan deterministik dan pencarian dokumen lokal."
+    "arsitektur Agentic RAG melalui LangChain create_agent dengan model tetap Google Gemini "
+    "(gemini-3.5-flash, temperature 0,1) pada mode adaptif otomatis yang menyuntikkan konteks "
+    "dokumen relevan sebelum generasi jawaban guna mencegah halusinasi, beserta empat tool khusus; "
+    "kedua, mesin perhitungan deterministik Python (src/profit_engine.py) untuk menghitung HPP, "
+    "potongan admin dan promo, PPh Pasal 22 0,5% (PMK Nomor 37 Tahun 2025), harga minimal "
+    "anti-rugi, batas diskon aman, dan BEP bulanan tanpa kesalahan aritmetika; ketiga, sistem "
+    "retrieval hibrida (FAISS Vector dengan embedding models/gemini-embedding-001 dan fallback "
+    "otomatis TF-IDF lokal) atas 5 dokumen kurasi regulasi (NIB OSS, Halal BPJPH SEHATI, SPP-IRT, "
+    "PP Nomor 20 Tahun 2026, PMK Nomor 37 Tahun 2025, dan strategi HPP), ditambah unggah PDF "
+    "toko pengguna berbasis PyMuPDF serta pencarian web via SerpAPI atau DuckDuckGo. Antarmuka "
+    "web Streamlit dirancang bersih khusus untuk pengguna akhir dalam dua tab terpadu (Konsultasi "
+    "AI dan Simulator Harga & Anti-Rugi dengan grafik waterfall) tanpa pengaturan teknis model "
+    "maupun API key di layar, sementara pengujian komparatif 3-mode (Zero-Shot, FAISS RAG, dan "
+    "Agentic RAG + Tools) serta eksplorasi model dijalankan terpisah melalui skrip evaluasi dan "
+    "notebook UAS."
 )
 
 
@@ -208,21 +210,21 @@ TABLE_CELL_FILLS: Dict[int, List[Tuple[int, int, str]]] = {
     ],
     # TBL[3]: Bagian 2.D Scope and Feature Identification
     3: [
-        (1, 1, "Asisten Chat Agentic RAG + Multi-Provider LLM"),
-        (1, 2, "Menjawab konsultasi regulasi dan margin dengan 3 mode pembanding (Agentic RAG + 4 Tools, FAISS RAG, Zero-Shot) serta pilihan provider Gemini dan Groq."),
-        (1, 3, "Membuktikan keunggulan pendekatan Agentic RAG dibanding Zero-Shot sekaligus memberi fleksibilitas model dan mencegah halusinasi aturan."),
+        (1, 1, "Konsultasi AI Adaptif Otomatis (Auto-Context Grounding)"),
+        (1, 2, "Menjawab konsultasi regulasi dan strategi UMKM memakai Google Gemini (gemini-3.5-flash) dengan pra-pengambilan konteks dokumen wajib serta 4 tool di balik layar tanpa pengaturan teknis di UI pengguna."),
+        (1, 3, "Menghasilkan jawaban yang akurat, bebas halusinasi, serta langsung siap pakai oleh pelaku UMKM tanpa kerumitan memilih model atau API key."),
         (2, 1, "Simulator Harga & Anti-Rugi Marketplace"),
         (2, 2, "Menghitung laba bersih, potongan admin/promo, biaya tetap, voucher, PPh 22 0,5% (dengan opsi bebas potong omzet <= Rp500 juta), harga impas, batas diskon aman, BEP, dan grafik waterfall."),
         (2, 3, "LLM murni sering keliru melakukan aritmetika bertingkat, sehingga perhitungan harus ditangani secara deterministik oleh Python."),
-        (3, 1, "Basis Pengetahuan Regulasi + Unggah PDF (PyMuPDF)"),
-        (3, 2, "Mengindeks 5 dokumen regulasi kurasi 2025-2026 dan mendukung unggah dokumen PDF tambahan per sesi pengguna."),
+        (3, 1, "Basis Pengetahuan Regulasi + Unggah PDF Toko (PyMuPDF)"),
+        (3, 2, "Mengindeks 5 dokumen regulasi kurasi 2025-2026 dan mendukung unggah dokumen PDF toko atau tarif milik pengguna di sidebar."),
         (3, 3, "Menyesuaikan konteks aturan toko atau pembaruan tarif marketplace terbaru milik pengguna secara instan tanpa mengubah kode."),
         (4, 1, "Pencarian Web Hibrida & Verifikasi Tautan"),
         (4, 2, "Menggunakan SerpAPI Google Search (opsional) dengan fallback otomatis ke DuckDuckGo serta ekstraksi isi tautan resmi via trafilatura."),
         (4, 3, "Menjembatani kebutuhan informasi dinamis di luar dokumen lokal dengan sumber web yang dapat ditelusuri ulang."),
-        (5, 1, "Lab Evaluasi & Bukti Ilmiah"),
-        (5, 2, "Menampilkan metrik evaluasi empiris nyata dari dataset 30 skenario, perbandingan antar mode, dan verifikasi komponen lokal secara jujur."),
-        (5, 3, "Memenuhi kebutuhan bukti ilmiah Output 2 (poster dan laporan) tanpa menggunakan angka buatan."),
+        (5, 1, "Pipeline Evaluasi Ilmiah & Poster (Terpisah dari UI Pengguna)"),
+        (5, 2, "Menjalankan pengujian empiris 3-konfigurasi (Zero-Shot, FAISS RAG, Agentic RAG + Tools) pada dataset 30 skenario melalui skrip evaluasi dan notebook UAS."),
+        (5, 3, "Menyediakan bukti ilmiah Output 2 secara objektif sambil menjaga antarmuka pengguna web tetap sederhana dan bersih."),
     ],
     # TBL[4]: Bagian 3.A Information Requirement
     4: [
@@ -304,11 +306,11 @@ TABLE_CELL_FILLS: Dict[int, List[Tuple[int, int, str]]] = {
         (3, 1, "Kerugian tersembunyi pelaku UMKM saat berjualan dan berpromosi di marketplace akibat potongan bertingkat, serta kebingungan terhadap perubahan aturan pajak (PMK 37/2025, PP 20/2026) dan legalitas usaha (NIB, Halal, SPP-IRT)."),
         (4, 1, "Pelaku UMKM penjual marketplace (kuliner, fesyen, produk ritel), calon wirausaha mikro, dan pendamping UMKM di Indonesia."),
         (5, 1, "Menyediakan jawaban konsultasi regulasi yang terverifikasi sumbernya sekaligus perhitungan profit, breakeven, dan batas diskon aman secara presisi tanpa kesalahan hitung LLM."),
-        (6, 1, "1) Chat Agentic RAG 3-mode dengan pilihan provider Gemini & Groq; 2) Simulator Profit & Anti-Rugi + Grafik Waterfall + Analisis AI; 3) Unggah PDF PyMuPDF & Pencarian Web (SerpAPI/DuckDuckGo); 4) Lab Evaluasi Empiris 30 Skenario."),
+        (6, 1, "1) Tab Konsultasi AI adaptif otomatis berbasis Google Gemini (gemini-3.5-flash) tanpa pengaturan teknis di layar; 2) Tab Simulator Harga & Anti-Rugi + Grafik Waterfall + Rekomendasi AI; 3) Unggah PDF toko di sidebar & Pencarian Web; 4) Skrip Evaluasi Empiris 30 Skenario terpisah."),
         (7, 1, "5 dokumen regulasi terkurasi (NIB OSS, Halal BPJPH SEHATI, SPP-IRT, PP 20/2026, PMK 37/2025, Strategi HPP), PDF unggahan pengguna, dan hasil pencarian web resmi."),
-        (8, 1, "Python 3.14, Streamlit, LangChain (create_agent & tools), Google Gemini (gemini-3.1-flash-lite & models/gemini-3.5-flash-lite), Groq (ChatGroq), Gemini Embeddings + FAISS, TF-IDF Fallback, PyMuPDF, SerpAPI/DDGS + Trafilatura, Pandas, Matplotlib, Pytest."),
-        (9, 1, "Berawal dari modifikasi kerangka chatbot starter menjadi arsitektur modular (src/profit_engine.py, src/rag_engine.py, src/agent.py, src/evaluator.py, app.py) dengan antarmuka 3 tab dan skrip evaluasi/poster otomatis (74+ unit test offline tervalidasi)."),
-        (10, 1, "Ketergantungan fitur sintesis AI pada kuota/kunci API eksternal (GEMINI_API_KEY atau GROQ_API_KEY), variasi tarif admin tiap kategori marketplace yang berubah sewaktu-waktu, serta kualitas PDF hasil scan."),
+        (8, 1, "Python 3.14, Streamlit, LangChain (create_agent & tools), Google Gemini (gemini-3.5-flash tetap untuk aplikasi pengguna; gemini-3.1-flash-lite & Groq opsional untuk eksperimen), Gemini Embeddings + FAISS, TF-IDF Fallback, PyMuPDF, SerpAPI/DDGS + Trafilatura, Matplotlib, Pytest."),
+        (9, 1, "Berawal dari modifikasi kerangka chatbot starter menjadi arsitektur modular (src/profit_engine.py, src/rag_engine.py, src/agent.py, src/evaluator.py, app.py) dengan antarmuka pengguna akhir 2 tab yang bersih serta skrip evaluasi/poster otomatis."),
+        (10, 1, "Ketergantungan fitur sintesis AI pada ketersediaan GEMINI_API_KEY di .env server dan kuota API eksternal, variasi tarif admin tiap kategori marketplace yang berubah sewaktu-waktu, serta kualitas PDF hasil scan."),
     ],
 }
 

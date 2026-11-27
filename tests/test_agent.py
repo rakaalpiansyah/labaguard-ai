@@ -385,13 +385,14 @@ def test_web_search_ddgs_open_url_truncation_and_url_citations(monkeypatch: pyte
     assert "https://pajak.go.id/pmk-37-2025" in resp.citations
 
 
-def test_default_llm_initialization_uses_gemini_3_1_flash_lite(monkeypatch: pytest.MonkeyPatch):
+def test_default_llm_initialization_uses_gemini_3_5_flash(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     retriever = _make_local_retriever()
     agent = LabaGuardAgent(retriever=retriever, api_key="dummy-offline-test-key")
     assert agent.llm is not None
-    assert agent.model_name == "gemini-3.1-flash-lite"
-    assert getattr(agent.llm, "model", None) == "gemini-3.1-flash-lite"
+    assert agent.model_name == "gemini-3.5-flash"
+    assert getattr(agent.llm, "model", None) == "gemini-3.5-flash"
+    assert getattr(agent.llm, "temperature", None) == 0.1
 
 
 def test_runtime_exceptions_return_safe_error_response_without_crashing():
@@ -656,7 +657,7 @@ def test_groq_provider_instantiates_chat_groq(monkeypatch: pytest.MonkeyPatch):
     assert isinstance(agent.llm, DummyChatGroq)
     assert captured["model"] == "meta-llama/llama-3.3-70b-versatile"
     assert captured["api_key"] == "gsk-offline-dummy"
-    assert captured["temperature"] == 0.2
+    assert captured["temperature"] == 0.1
 
 
 def test_gemini_35_flash_lite_model_accepted():
@@ -727,3 +728,66 @@ def test_google_search_serpapi_handles_missing_key_or_package(monkeypatch: pytes
 
     res_missing_pkg = agent_module.google_search_serpapi("umkm pajak", api_key="serp-test-key")
     assert res_missing_pkg.startswith("SEARCH_FAILED:")
+
+
+def test_auto_mode_greeting_skips_retrieval_and_tools():
+    retriever = _make_local_retriever()
+    stub_llm = StubLLM(reply="Halo! Saya siap membantu menghitung margin marketplace dan cek aturan UMKM Anda.")
+    agent = LabaGuardAgent(retriever=retriever, llm=stub_llm)
+
+    resp = agent.ask("Halo, kamu bisa bantu apa?", mode="auto")
+    assert resp.mode == "auto"
+    assert resp.error is None
+    assert "margin marketplace" in resp.answer
+    assert resp.retrieved_chunks == []
+    assert resp.tool_traces == []
+    assert resp.citations == []
+    assert len(stub_llm.calls) == 1
+
+
+def test_auto_mode_pregrounds_regulations_and_supports_tool_calling():
+    retriever = _make_local_retriever()
+    calc_llm = ToolCallingStubChatModel(
+        tool_name="calculate_umkm_profit",
+        tool_args={
+            "product_name": "Sambal Roa",
+            "hpp_per_unit": 18000,
+            "selling_price": 40000,
+            "admin_pct": 8.0,
+            "promo_pct": 4.5,
+            "fixed_fee_per_order": 1250,
+            "apply_pph22_05_pct": True,
+        },
+        final_text="Laba bersih Anda Rp15.550 per unit dengan ketentuan PMK 37/2025.",
+    )
+    agent = LabaGuardAgent(retriever=retriever, llm=calc_llm)
+
+    resp = agent.ask(
+        "Hitung profit Sambal Roa HPP 18000 harga jual 40000 admin 8% promo 4.5% fixed 1250 dan PPh 22 PMK 37/2025.",
+        mode="auto",
+    )
+    assert resp.mode == "auto"
+    assert resp.error is None
+    assert "Rp15.550" in resp.answer
+    assert len(resp.retrieved_chunks) >= 1
+    assert any(t.tool_name == "calculate_umkm_profit" for t in resp.tool_traces)
+    assert len(resp.citations) >= 1
+
+    # Also verify pre-grounded prompt reaches executor cleanly
+    stub_exec = StubAgentExecutor(content="PPh Pasal 22 marketplace sebesar 0,5%.")
+    exec_agent = LabaGuardAgent(retriever=retriever, llm=StubLLM(), agent_executor=stub_exec)
+    reg_resp = exec_agent.ask("Jelaskan aturan PPh 22 PMK 37/2025 untuk omzet di bawah Rp500 juta.", mode="auto")
+    assert reg_resp.mode == "auto"
+    sent_text = stub_exec.payloads[0]["messages"][-1].content
+    assert "KONTEKS REFERENSI RESMI & DOKUMEN TOKO:" in sent_text
+    assert "04_pajak_umkm_pp20_2026_pmk37_2025.md" in " ".join(reg_resp.citations)
+
+
+def test_auto_mode_missing_key_returns_safe_error(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    retriever = _make_local_retriever()
+    agent = LabaGuardAgent(retriever=retriever, api_key=None)
+    resp = agent.ask("Bagaimana cara daftar NIB OSS?", mode="auto")
+    assert resp.mode == "auto"
+    assert resp.error is not None
+    assert "GEMINI_API_KEY" in resp.error

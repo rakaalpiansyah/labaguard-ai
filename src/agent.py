@@ -23,9 +23,10 @@ from src.rag_engine import HybridRAGRetriever, RagChunk
 
 
 DEFAULT_PROVIDER: Literal["gemini", "groq"] = "gemini"
-DEFAULT_MODEL_NAME = "gemini-3.1-flash-lite"
+DEFAULT_MODEL_NAME = "gemini-3.5-flash"
 PROVIDER_MODELS: Dict[str, List[str]] = {
     "gemini": [
+        "gemini-3.5-flash",
         "gemini-3.1-flash-lite",
         "models/gemini-3.5-flash-lite",
     ],
@@ -49,6 +50,16 @@ Aturan wajib:
 4. Gunakan bahasa Indonesia yang santun, ringkas, terstruktur, dan berbasis fakta dari hasil tool.
 5. Dilarang menggunakan tanda pisah panjang (em-dash); gunakan koma, titik, atau titik dua sebagai pemisah kalimat.
 6. Jika pertanyaan di luar topik UMKM, bisnis, keuangan, atau regulasi usaha Indonesia, tolak dengan sopan dan arahkan kembali ke topik UMKM."""
+
+
+AUTO_SYSTEM_PROMPT = """Anda adalah LabaGuard UMKM, konsultan AI profesional berbahasa Indonesia bagi pelaku UMKM terkait perizinan usaha, perpajakan UMKM (termasuk PMK Nomor 37 Tahun 2025 dan PP Nomor 20 Tahun 2026), dan strategi profit marketplace anti-rugi.
+
+Aturan wajib anti-halusinasi:
+1. Apabila pada pesan pengguna sudah disertakan blok `KONTEKS REFERENSI RESMI & DOKUMEN TOKO`, jadikan informasi tersebut sebagai rujukan utama jawaban. Dilarang mengarang nomor pasal, tarif pajak, syarat izin, angka, atau isi dokumen toko di luar konteks yang disediakan atau hasil tool.
+2. Untuk pertanyaan perhitungan profit, margin bersih, potongan marketplace, PPh Pasal 22, harga minimal anti-rugi, batas diskon aman, atau BEP bulanan, WAJIB memanggil tool `calculate_umkm_profit` apabila angkanya tersedia. Jika parameter belum lengkap, minta data yang kurang secara singkat dan sopan tanpa menebak angka.
+3. Gunakan tool `search_umkm_regulations` jika membutuhkan pencarian tambahan pada dokumen regulasi atau PDF unggahan toko. Gunakan `web_search` dan `open_url` hanya bila fakta terbaru belum tercakup di konteks internal. Jika tool gagal (`SEARCH_FAILED` atau `OPEN_URL_FAILED`), nyatakan keterbatasan tersebut dengan jujur.
+4. Untuk sapaan pembuka atau ucapan terima kasih, balas ramah, singkat, dan tawarkan bantuan seputar profit marketplace, pajak, atau izin usaha UMKM. Untuk topik di luar UMKM, bisnis, keuangan, atau regulasi usaha Indonesia, tolak dengan sopan dan arahkan kembali ke topik UMKM.
+5. Jawab dengan bahasa Indonesia yang profesional, jelas, terstruktur, ringkas, dan dilarang menggunakan tanda pisah panjang (em-dash)."""
 
 
 RAG_SYSTEM_PROMPT = """Anda adalah LabaGuard UMKM, konsultan profesional perizinan, perpajakan, dan strategi bisnis UMKM Indonesia.
@@ -254,6 +265,84 @@ def list_groq_models(api_key: Optional[str] = None) -> List[str]:
         if getattr(m, "id", None)
     ]
     return sorted(model_ids)
+
+
+_GREETING_PHRASES = (
+    "halo",
+    "hai",
+    "hello",
+    "hi",
+    "selamat pagi",
+    "selamat siang",
+    "selamat sore",
+    "selamat malam",
+    "assalamualaikum",
+    "assalamu alaikum",
+    "terima kasih",
+    "makasih",
+    "thanks",
+    "siapa kamu",
+    "kamu siapa",
+    "kamu bisa apa",
+    "bisa bantu apa",
+)
+_DOMAIN_TRIGGER_TOKENS = (
+    "pajak",
+    "pph",
+    "pmk",
+    "pp ",
+    "nib",
+    "oss",
+    "halal",
+    "bpjph",
+    "sehati",
+    "pirt",
+    "spp-irt",
+    "bpom",
+    "hpp",
+    "margin",
+    "profit",
+    "laba",
+    "rugi",
+    "diskon",
+    "voucher",
+    "admin",
+    "bep",
+    "marketplace",
+    "omzet",
+    "pdf",
+    "dokumen",
+    "harga",
+    "modal",
+    "biaya",
+    "izin",
+    "usaha",
+    "shopee",
+    "tokopedia",
+    "tiktok",
+)
+
+
+def _classify_auto_intent(question: str) -> Literal["greeting", "grounded_agent"]:
+    normalized = re.sub(r"[^\w\s]", " ", question.lower()).strip()
+    words = normalized.split()
+    if len(words) <= 7 and not any(tok in question.lower() for tok in _DOMAIN_TRIGGER_TOKENS):
+        for phrase in _GREETING_PHRASES:
+            if normalized == phrase or normalized.startswith(f"{phrase} "):
+                return "greeting"
+    return "grounded_agent"
+
+
+def _select_relevant_chunks(chunks: List[RagChunk]) -> List[RagChunk]:
+    selected: List[RagChunk] = []
+    for chunk in chunks:
+        if chunk.backend == "tfidf" and chunk.score >= 0.08:
+            selected.append(chunk)
+        elif chunk.backend == "faiss" and chunk.score >= 0.45:
+            selected.append(chunk)
+        elif chunk.backend not in ("tfidf", "faiss") and chunk.score > 0.0:
+            selected.append(chunk)
+    return selected
 
 
 def _extract_urls(text: str) -> List[str]:
@@ -528,13 +617,13 @@ class LabaGuardAgent:
                 self.llm = ChatGroq(
                     model=self.model_name,
                     api_key=self.api_key,
-                    temperature=0.2,
+                    temperature=0.1,
                 )
             else:
                 self.llm = ChatGoogleGenerativeAI(
                     model=self.model_name,
                     google_api_key=self.api_key,
-                    temperature=0.2,
+                    temperature=0.1,
                 )
         self.agent_executor = agent_executor
         self.web_search_fn = web_search_fn
@@ -594,7 +683,7 @@ class LabaGuardAgent:
         self,
         question: str,
         chat_history: Optional[List[Dict[str, str]]] = None,
-        mode: Literal["agent_tools", "rag_only", "zero_shot"] = "agent_tools",
+        mode: Literal["auto", "agent_tools", "rag_only", "zero_shot"] = "agent_tools",
         top_k: int = 3,
     ) -> AgentChatResponse:
         q_clean = question.strip() if isinstance(question, str) else ""
@@ -604,10 +693,10 @@ class LabaGuardAgent:
                 mode="empty_input",
             )
 
-        if mode not in ("agent_tools", "rag_only", "zero_shot"):
+        if mode not in ("auto", "agent_tools", "rag_only", "zero_shot"):
             raise ValueError(f"Mode tidak didukung: {mode}")
 
-        if mode == "agent_tools":
+        if mode in ("auto", "agent_tools"):
             if self.agent_executor is None and self.llm is None:
                 return self._missing_key_response(mode)
         elif self.llm is None:
@@ -618,10 +707,74 @@ class LabaGuardAgent:
         trace_log: List[ToolTrace] = []
         retrieved_store: List[RagChunk] = []
         url_store: Optional[List[str]] = (
-            [] if mode == "agent_tools" and self.agent_executor is None else None
+            [] if mode in ("auto", "agent_tools") and self.agent_executor is None else None
         )
 
         try:
+            if mode == "auto":
+                if self.llm is not None and self.agent_executor is None and _classify_auto_intent(q_clean) == "greeting":
+                    messages = [
+                        SystemMessage(content=AUTO_SYSTEM_PROMPT),
+                        *history_msgs,
+                        HumanMessage(content=q_clean),
+                    ]
+                    raw_result = self.llm.invoke(messages)
+                    answer = _extract_response_text(raw_result) or "Halo, ada yang bisa LabaGuard UMKM bantu terkait bisnis atau regulasi usaha Anda?"
+                    return AgentChatResponse(
+                        answer=answer,
+                        mode="auto",
+                        retrieved_chunks=[],
+                        tool_traces=[],
+                        citations=[],
+                        latency_seconds=round(time.perf_counter() - start_time, 3),
+                    )
+
+                raw_chunks = self.retriever.retrieve(q_clean, top_k=top_k)
+                retrieved_store = _select_relevant_chunks(raw_chunks)
+                if retrieved_store:
+                    context_blocks = [
+                        f"[{idx}] Sumber: {c.source_file} (Bagian: {c.section_title})\n{c.content}"
+                        for idx, c in enumerate(retrieved_store, start=1)
+                    ]
+                    agent_input_text = (
+                        "KONTEKS REFERENSI RESMI & DOKUMEN TOKO:\n"
+                        + "\n\n".join(context_blocks)
+                        + f"\n\nPERTANYAAN PENGGUNA:\n{q_clean}"
+                    )
+                else:
+                    agent_input_text = q_clean
+
+                executor = self.agent_executor
+                if executor is None:
+                    tools = build_umkm_tools(
+                        retriever=self.retriever,
+                        trace_log=trace_log,
+                        retrieved_store=retrieved_store,
+                        web_search_fn=self.web_search_fn,
+                        open_url_fn=self.open_url_fn,
+                        url_store=url_store,
+                        serpapi_key=self.serpapi_key,
+                        serpapi_search_fn=self.serpapi_search_fn,
+                    )
+                    executor = create_agent(
+                        model=self.llm,
+                        tools=tools,
+                        system_prompt=AUTO_SYSTEM_PROMPT,
+                    )
+                raw_result = executor.invoke(
+                    {"messages": [*history_msgs, HumanMessage(content=agent_input_text)]}
+                )
+                answer = _extract_response_text(raw_result) or "Maaf, silakan coba ajukan kembali pertanyaan Anda dengan detail yang lebih spesifik."
+                citations = _build_citations(retrieved_store, trace_log, url_store=url_store)
+                return AgentChatResponse(
+                    answer=answer,
+                    mode="auto",
+                    retrieved_chunks=retrieved_store,
+                    tool_traces=trace_log,
+                    citations=citations,
+                    latency_seconds=round(time.perf_counter() - start_time, 3),
+                )
+
             if mode == "agent_tools":
                 executor = self.agent_executor
                 if executor is None:
