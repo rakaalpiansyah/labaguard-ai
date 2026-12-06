@@ -1,0 +1,7 @@
+{
+  "checksum": "54bc823fddb09d98375f1e062bc001b9314867025f28a218585b3a39cbd7cabf",
+  "doc_count": 44,
+  "embedding_class": "langchain_google_genai.embeddings.GoogleGenerativeAIEmbeddings",
+  "embedding_name": "models/gemini-embedding-001",
+  "embedding_dim": 3072
+}
