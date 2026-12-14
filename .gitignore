@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 .superpowers/
 .ipynb_checkpoints/
+.streamlit/secrets.toml

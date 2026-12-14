@@ -1394,6 +1394,21 @@ def _render_simulator_tab(
                     st.markdown(saved_analysis.get("answer", ""))
 
 
+def _resolve_secret(key: str) -> str:
+    """Resolve secret from environment variables or Streamlit Cloud secrets."""
+    value = os.getenv(key, "").strip()
+    if value:
+        return value
+    try:
+        secret_val = st.secrets.get(key, "")
+    except Exception:
+        return ""
+    cleaned = str(secret_val).strip() if secret_val else ""
+    if cleaned:
+        os.environ.setdefault(key, cleaned)
+    return cleaned
+
+
 def main() -> None:
     st.set_page_config(
         page_title="LabaGuard UMKM: Asisten Regulasi & Simulator Profit",
@@ -1404,8 +1419,9 @@ def main() -> None:
     _init_session_state()
     _render_styles()
 
-    gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    serpapi_key = os.getenv("SERPAPI_API_KEY", "").strip()
+    gemini_api_key = _resolve_secret("GEMINI_API_KEY")
+    serpapi_key = _resolve_secret("SERPAPI_API_KEY")
+    _resolve_secret("GROQ_API_KEY")
     retriever = _get_session_retriever(gemini_api_key)
     _render_sidebar(retriever)
 
