@@ -46,6 +46,12 @@ class TestCalculator(unittest.TestCase):
         context_str = format_calculation_context(res)
         self.assertIn("TIDAK TERCAPAI", context_str)
 
+    def test_revenue_uses_unrounded_break_even_units(self):
+        data = HPPCalculationInput("Produk", 7000, 0, 0, 1, 10000, 10000)
+        result = calculate_hpp_and_bep(data)
+        self.assertEqual(result.bep_units, 3.33)
+        self.assertEqual(result.bep_rupiah, 33333.33)
+
     def test_calculate_invalid_units(self):
         inp = HPPCalculationInput("Produk Gagal", 100_000, 0, 0, 0, 100_000, 10_000)
         with self.assertRaises(ValueError):

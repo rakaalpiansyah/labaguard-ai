@@ -55,8 +55,9 @@ def calculate_hpp_and_bep(data: HPPCalculationInput) -> HPPCalculationResult:
     is_profitable = profit_per_unit > 0
 
     if is_profitable:
-        bep_units = round(data.fixed_monthly_cost / profit_per_unit, 2)
-        bep_rupiah = round(bep_units * data.selling_price_per_unit, 2)
+        units = data.fixed_monthly_cost / profit_per_unit
+        bep_units = round(units, 2)
+        bep_rupiah = round(units * data.selling_price_per_unit, 2)
     else:
         bep_units = None
         bep_rupiah = None
